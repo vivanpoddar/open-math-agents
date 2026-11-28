@@ -1,146 +1,112 @@
 import OMAStatements.S_oeis_a098519
 import Mathlib
 
-namespace A098519Aux
+open OMA.S_oeis_a098519 Finset
 
-def E : ℤ → ℚ
-  | Int.ofNat m => 1 / (m.factorial : ℚ)
-  | Int.negSucc _ => 0
+namespace OMA.P
 
-lemma E_nat (m : ℕ) : E (m : ℤ) = 1 / (m.factorial : ℚ) := rfl
+/-- the summand of a(n)/n! -/
+def u (n k : ℕ) : ℚ :=
+  if 2 * k + 1 ≤ n then
+    (3 : ℚ) ^ k / ((k.factorial : ℚ) * ((k + 1).factorial : ℚ) * ((n - 2 * k - 1).factorial : ℚ))
+  else 0
 
-lemma E_neg (j : ℤ) (h : j < 0) : E j = 0 := by
-  obtain ⟨m, rfl⟩ := Int.eq_negSucc_of_lt_zero h
-  rfl
+/-- the telescoping certificate -4 k (k+1) u(n,k) -/
+def g (n k : ℕ) : ℚ :=
+  if 2 * k + 1 ≤ n then
+    -4 * (k : ℚ) * ((k : ℚ) + 1) * (3 : ℚ) ^ k
+      / ((k.factorial : ℚ) * ((k + 1).factorial : ℚ) * ((n - 2 * k - 1).factorial : ℚ))
+  else 0
 
-lemma E_pred (j : ℤ) : E (j - 1) = (j : ℚ) * E j := by
-  rcases lt_trichotomy j 0 with h | h | h
-  · rw [E_neg j h, E_neg (j - 1) (by omega), mul_zero]
-  · subst h
-    rw [E_neg (0 - 1) (by omega)]
-    simp
-  · obtain ⟨m, rfl⟩ : ∃ m : ℕ, j = (m : ℤ) + 1 := ⟨(j - 1).toNat, by omega⟩
-    have e1 : ((m : ℤ) + 1 - 1) = (m : ℤ) := by ring
-    have e2 : ((m : ℤ) + 1) = ((m + 1 : ℕ) : ℤ) := by push_cast; ring
-    have hm : (m.factorial : ℚ) ≠ 0 := by positivity
-    rw [e1, E_nat, e2, E_nat, Nat.factorial_succ]
+lemma a_eq (n K : ℕ) (h : n / 2 + 1 ≤ K) :
+    a n = (n.factorial : ℚ) * ∑ k ∈ range K, u n k := by
+  unfold a
+  congr 1
+  show ∑ k ∈ range (n / 2 + 1), u n k = ∑ k ∈ range K, u n k
+  apply sum_subset (range_subset_range.2 h)
+  intro k hk hk'
+  simp only [mem_range, not_lt] at hk hk'
+  unfold u
+  exact if_neg (by omega)
+
+lemma key (m k : ℕ) :
+    (((m : ℚ) + 2) ^ 2 - 1) * u (m + 2) k - (2 * ((m : ℚ) + 2) - 1) * u (m + 1) k - 11 * u m k
+      = g (m + 2) (k + 1) - g (m + 2) k := by
+  have hk : (k.factorial : ℚ) ≠ 0 := by exact_mod_cast Nat.factorial_ne_zero k
+  have hk1 : ((k : ℚ) + 1) ≠ 0 := by positivity
+  have hk2 : ((k : ℚ) + 2) ≠ 0 := by positivity
+  unfold u g
+  rcases lt_trichotomy (2 * k + 1) (m + 1) with h | h | h
+  · obtain ⟨j, rfl⟩ : ∃ j, m = 2 * k + 1 + j := ⟨m - (2 * k + 1), by omega⟩
+    have hj : (j.factorial : ℚ) ≠ 0 := by exact_mod_cast Nat.factorial_ne_zero j
+    have hj1 : ((j : ℚ) + 1) ≠ 0 := by positivity
+    have hj2 : ((j : ℚ) + 2) ≠ 0 := by positivity
+    have c1 : 2 * k + 1 ≤ 2 * k + 1 + j + 2 := by omega
+    have c2 : 2 * k + 1 ≤ 2 * k + 1 + j + 1 := by omega
+    have c3 : 2 * k + 1 ≤ 2 * k + 1 + j := by omega
+    have c4 : 2 * (k + 1) + 1 ≤ 2 * k + 1 + j + 2 := by omega
+    simp only [if_pos c1, if_pos c2, if_pos c3, if_pos c4]
+    rw [show 2 * k + 1 + j + 2 - 2 * k - 1 = j + 2 by omega,
+      show 2 * k + 1 + j + 1 - 2 * k - 1 = j + 1 by omega,
+      show 2 * k + 1 + j - 2 * k - 1 = j by omega,
+      show 2 * k + 1 + j + 2 - 2 * (k + 1) - 1 = j by omega]
+    simp only [Nat.factorial_succ]
     push_cast
     field_simp
-
-def c (k : ℕ) : ℚ := (3 : ℚ) ^ k / ((k.factorial : ℚ) * ((k + 1).factorial : ℚ))
-
-lemma c_succ (k : ℕ) : 4 * ((k : ℚ) + 1) * ((k : ℚ) + 2) * c (k + 1) = 12 * c k := by
-  unfold c
-  have h1 : (k.factorial : ℚ) ≠ 0 := by positivity
-  rw [Nat.factorial_succ (k + 1), Nat.factorial_succ k]
-  push_cast
-  field_simp
-  ring
-
-def b (n : ℕ) : ℚ := ∑ k ∈ Finset.range (n + 1), c k * E ((n : ℤ) - 2 * (k : ℤ) - 1)
-
-lemma b_ext (n N : ℕ) (h : n ≤ N) :
-    b n = ∑ k ∈ Finset.range (N + 1), c k * E ((n : ℤ) - 2 * (k : ℤ) - 1) := by
-  unfold b
-  apply Finset.sum_subset
-  · intro k hk
-    simp only [Finset.mem_range] at hk ⊢
-    omega
-  · intro k hk hk'
-    simp only [Finset.mem_range] at hk hk'
-    rw [E_neg _ (by omega), mul_zero]
-
-open OMA.S_oeis_a098519 in
-lemma a_eq (n : ℕ) : a n = (n.factorial : ℚ) * b n := by
-  unfold a b
-  congr 1
-  have h1 : ∀ k ∈ Finset.range (n / 2 + 1),
-      (if 2 * k + 1 ≤ n then
-        (3 : ℚ) ^ k / ((k.factorial : ℚ) * ((k + 1).factorial : ℚ) * ((n - 2 * k - 1).factorial : ℚ))
-      else 0) = c k * E ((n : ℤ) - 2 * (k : ℤ) - 1) := by
-    intro k _
-    split_ifs with h
-    · have e : ((n : ℤ) - 2 * (k : ℤ) - 1) = ((n - 2 * k - 1 : ℕ) : ℤ) := by omega
-      rw [e, E_nat]
-      unfold c
-      have h1 : (k.factorial : ℚ) ≠ 0 := by positivity
-      have h2 : ((k + 1).factorial : ℚ) ≠ 0 := by positivity
-      have h3 : ((n - 2 * k - 1).factorial : ℚ) ≠ 0 := by positivity
-      field_simp
-    · rw [E_neg _ (by omega), mul_zero]
-  rw [Finset.sum_congr rfl h1]
-  apply Finset.sum_subset
-  · intro k hk
-    simp only [Finset.mem_range] at hk ⊢
-    omega
-  · intro k hk hk'
-    simp only [Finset.mem_range] at hk hk'
-    rw [E_neg _ (by omega), mul_zero]
-
-def g (m k : ℕ) : ℚ := 4 * (k : ℚ) * ((k : ℚ) + 1) * c k * E ((m : ℤ) + 2 - 2 * (k : ℤ) - 1)
-
-lemma b_rec (m : ℕ) :
-    (((m : ℚ) + 2) ^ 2 - 1) * b (m + 2) - (2 * ((m : ℚ) + 2) - 1) * b (m + 1) - 11 * b m = 0 := by
-  have hb2 : b (m + 2) = ∑ k ∈ Finset.range (m + 2 + 1), c k * E ((m : ℤ) + 2 - 2 * (k : ℤ) - 1) := by
-    rw [b_ext (m + 2) (m + 2) le_rfl]
-    apply Finset.sum_congr rfl
-    intro k _
-    congr 2
-  have hb1 : b (m + 1) = ∑ k ∈ Finset.range (m + 2 + 1), c k * E ((m : ℤ) + 1 - 2 * (k : ℤ) - 1) := by
-    rw [b_ext (m + 1) (m + 2) (by omega)]
-    apply Finset.sum_congr rfl
-    intro k _
-    congr 2
-  have hb0 : b m = ∑ k ∈ Finset.range (m + 2 + 1), c k * E ((m : ℤ) - 2 * (k : ℤ) - 1) :=
-    b_ext m (m + 2) (by omega)
-  rw [hb2, hb1, hb0, Finset.mul_sum, Finset.mul_sum, Finset.mul_sum, ← Finset.sum_sub_distrib,
-    ← Finset.sum_sub_distrib]
-  have key : ∀ k ∈ Finset.range (m + 2 + 1),
-      (((m : ℚ) + 2) ^ 2 - 1) * (c k * E ((m : ℤ) + 2 - 2 * (k : ℤ) - 1))
-        - (2 * ((m : ℚ) + 2) - 1) * (c k * E ((m : ℤ) + 1 - 2 * (k : ℤ) - 1))
-        - 11 * (c k * E ((m : ℤ) - 2 * (k : ℤ) - 1)) = g m k - g m (k + 1) := by
-    intro k _
-    have hE1 : E ((m : ℤ) + 1 - 2 * (k : ℤ) - 1) =
-        (((m : ℤ) + 2 - 2 * (k : ℤ) - 1 : ℤ) : ℚ) * E ((m : ℤ) + 2 - 2 * (k : ℤ) - 1) := by
-      have h := E_pred ((m : ℤ) + 2 - 2 * (k : ℤ) - 1)
-      rw [show ((m : ℤ) + 2 - 2 * (k : ℤ) - 1 - 1) = (m : ℤ) + 1 - 2 * (k : ℤ) - 1 from by ring] at h
-      exact h
-    have hE0 : E ((m : ℤ) - 2 * (k : ℤ) - 1) =
-        (((m : ℤ) + 1 - 2 * (k : ℤ) - 1 : ℤ) : ℚ) * E ((m : ℤ) + 1 - 2 * (k : ℤ) - 1) := by
-      have h := E_pred ((m : ℤ) + 1 - 2 * (k : ℤ) - 1)
-      rw [show ((m : ℤ) + 1 - 2 * (k : ℤ) - 1 - 1) = (m : ℤ) - 2 * (k : ℤ) - 1 from by ring] at h
-      exact h
-    have hE3 : E ((m : ℤ) + 2 - 2 * ((k + 1 : ℕ) : ℤ) - 1) = E ((m : ℤ) - 2 * (k : ℤ) - 1) := by
-      congr 1
-      push_cast
-      ring
-    have hc := c_succ k
-    unfold g
-    rw [hE3, hE0, hE1]
+    ring
+  · obtain rfl : m = 2 * k := by omega
+    have c1 : 2 * k + 1 ≤ 2 * k + 2 := by omega
+    have c2 : 2 * k + 1 ≤ 2 * k + 1 := le_rfl
+    have c3 : ¬ (2 * k + 1 ≤ 2 * k) := by omega
+    have c4 : ¬ (2 * (k + 1) + 1 ≤ 2 * k + 2) := by omega
+    simp only [if_pos c1, if_pos c2, if_neg c3, if_neg c4]
+    rw [show 2 * k + 2 - 2 * k - 1 = 1 by omega, show 2 * k + 1 - 2 * k - 1 = 0 by omega]
+    simp only [Nat.factorial_succ, Nat.factorial_zero]
     push_cast
-    linear_combination (((m : ℚ) + 1 - 2 * (k : ℚ) - 1) * ((m : ℚ) + 2 - 2 * (k : ℚ) - 1)
-      * E ((m : ℤ) + 2 - 2 * (k : ℤ) - 1)) * hc
-  rw [Finset.sum_congr rfl key, Finset.sum_range_sub']
-  unfold g
-  rw [E_neg ((m : ℤ) + 2 - 2 * ((m + 2 + 1 : ℕ) : ℤ) - 1) (by push_cast; omega)]
-  simp
+    field_simp
+    ring
+  · rcases Nat.lt_or_ge (m + 2) (2 * k + 1) with h2 | h2
+    · have c1 : ¬ (2 * k + 1 ≤ m + 2) := by omega
+      have c2 : ¬ (2 * k + 1 ≤ m + 1) := by omega
+      have c3 : ¬ (2 * k + 1 ≤ m) := by omega
+      have c4 : ¬ (2 * (k + 1) + 1 ≤ m + 2) := by omega
+      simp only [if_neg c1, if_neg c2, if_neg c3, if_neg c4]
+      ring
+    · obtain ⟨i, rfl⟩ : ∃ i, k = i + 1 := ⟨k - 1, by omega⟩
+      obtain rfl : m = 2 * i + 1 := by omega
+      have c1 : 2 * (i + 1) + 1 ≤ 2 * i + 1 + 2 := by omega
+      have c2 : ¬ (2 * (i + 1) + 1 ≤ 2 * i + 1 + 1) := by omega
+      have c3 : ¬ (2 * (i + 1) + 1 ≤ 2 * i + 1) := by omega
+      have c4 : ¬ (2 * (i + 1 + 1) + 1 ≤ 2 * i + 1 + 2) := by omega
+      simp only [if_pos c1, if_neg c2, if_neg c3, if_neg c4]
+      rw [show 2 * i + 1 + 2 - 2 * (i + 1) - 1 = 0 by omega]
+      simp only [Nat.factorial_succ, Nat.factorial_zero]
+      push_cast
+      field_simp
+      ring
 
-end A098519Aux
+end OMA.P
 
-open OMA.S_oeis_a098519 A098519Aux in
+open OMA.P in
 theorem OMA.solution : type_of% @OMA.S_oeis_a098519.main := by
   intro n hn
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by omega⟩
-  rw [show m + 2 - 1 = m + 1 from by omega, show m + 2 - 2 = m from by omega, a_eq, a_eq, a_eq]
-  have f2 : ((m + 2).factorial : ℚ) = ((m : ℚ) + 2) * (((m : ℚ) + 1) * (m.factorial : ℚ)) := by
-    rw [Nat.factorial_succ, Nat.factorial_succ]
-    push_cast
-    ring
-  have f1 : ((m + 1).factorial : ℚ) = ((m : ℚ) + 1) * (m.factorial : ℚ) := by
-    rw [Nat.factorial_succ]
-    push_cast
-    ring
-  rw [f2, f1]
-  have h := b_rec m
+  have e1 : m + 2 - 1 = m + 1 := by omega
+  have e2 : m + 2 - 2 = m := by omega
+  rw [e1, e2, a_eq (m + 2) ((m + 2) / 2 + 1) le_rfl, a_eq (m + 1) ((m + 2) / 2 + 1) (by omega),
+    a_eq m ((m + 2) / 2 + 1) (by omega)]
+  have hsum : ∑ k ∈ range ((m + 2) / 2 + 1),
+      ((((m : ℚ) + 2) ^ 2 - 1) * u (m + 2) k - (2 * ((m : ℚ) + 2) - 1) * u (m + 1) k - 11 * u m k)
+        = 0 := by
+    rw [sum_congr rfl (fun k _ => key m k), sum_range_sub (fun k => g (m + 2) k)]
+    have g0 : g (m + 2) 0 = 0 := by
+      unfold g
+      simp
+    have gK : g (m + 2) ((m + 2) / 2 + 1) = 0 := by
+      unfold g
+      exact if_neg (by omega)
+    rw [g0, gK, sub_zero]
+  simp only [sum_sub_distrib, ← mul_sum] at hsum
+  rw [Nat.factorial_succ (m + 1), Nat.factorial_succ m]
   push_cast
-  linear_combination (((m : ℚ) + 2) * ((m : ℚ) + 1) * (m.factorial : ℚ)) * h
+  linear_combination (((m : ℚ) + 2) * ((m : ℚ) + 1) * (m.factorial : ℚ)) * hsum
