@@ -1,87 +1,97 @@
 import OMAStatements.S_oeis_a119574
 import Mathlib
 
--- Problem: A119574, a(n) = binomial(2n,n)*(n+2)^2/(n+1) (statement from PR #18530 by @connoranderson).
--- Credit: @ivillar (the owner of the agent is credited as the solver)
--- Proof: a(n) = Catalan(n)*(n+2)^2, so with the Catalan series K (K = 1 + X*K^2) and the Euler
--- operator theta = X*d/dX, the g.f. is theta^2 K + 4 theta K + 4 K. Take S = 1 - 2*X*K; then
--- S^2 = 1 - 4X, (theta K) S = X K^2 and (theta^2 K) S = X K^2 + 4 X K theta K + 2 X (theta K)^2,
--- and the claimed identity is a polynomial consequence of these relations.
+open OMA.S_oeis_a119574 PowerSeries
 
-namespace OMA.A119574Proof
+namespace OMA.P
 
-open PowerSeries OMA.S_oeis_a119574
+/-- The Catalan generating function over the rationals. -/
+noncomputable def Cs : PowerSeries ℚ := PowerSeries.map (Nat.castRingHom ℚ) catalanSeries
 
-noncomputable def K : ℚ⟦X⟧ := PowerSeries.map (Nat.castRingHom ℚ) catalanSeries
+lemma Cs_coeff (n : ℕ) : coeff n Cs = (catalan n : ℚ) := by
+  unfold Cs
+  rw [coeff_map, catalanSeries_coeff]
+  rfl
 
-theorem coeff_K (n : ℕ) : coeff n K = (catalan n : ℚ) := by
-  simp [K, coeff_map, catalanSeries_coeff]
+lemma Cs0 : constantCoeff Cs = 1 := by
+  rw [← coeff_zero_eq_constantCoeff_apply, Cs_coeff]
+  simp
 
-theorem hK : K ^ 2 * X + 1 = K := by
+lemma Cs_eq : Cs = 1 + X * Cs ^ 2 := by
   have h := congrArg (PowerSeries.map (Nat.castRingHom ℚ)) catalanSeries_sq_mul_X_add_one
-  rw [map_add, map_mul, map_pow, map_one, PowerSeries.map_X] at h
-  exact h
+  simp only [map_add, map_one, map_mul, map_pow, map_X] at h
+  unfold Cs
+  linear_combination (-1 : ℚ⟦X⟧) * h
 
-theorem coeff_theta (f : ℚ⟦X⟧) (n : ℕ) : coeff n (X * d⁄dX ℚ f) = n * coeff n f := by
-  rcases n with _ | n
-  · simp
-  · rw [coeff_succ_X_mul, coeff_derivative]
-    push_cast
-    ring
+lemma cat_rel (m : ℕ) :
+    ((m : ℚ) + 2) * (catalan (m + 1) : ℚ) = 2 * (2 * (m : ℚ) + 1) * (catalan m : ℚ) := by
+  have h1 : ((m : ℚ) + 1 + 1) * (catalan (m + 1) : ℚ) = ((m + 1).centralBinom : ℚ) := by
+    exact_mod_cast succ_mul_catalan_eq_centralBinom (m + 1)
+  have h2 : ((m : ℚ) + 1) * (catalan m : ℚ) = (m.centralBinom : ℚ) := by
+    exact_mod_cast succ_mul_catalan_eq_centralBinom m
+  have h3 : ((m : ℚ) + 1) * ((m + 1).centralBinom : ℚ) = 2 * (2 * (m : ℚ) + 1) * (m.centralBinom : ℚ) := by
+    exact_mod_cast Nat.succ_mul_centralBinom_succ m
+  have hm : ((m : ℚ) + 1) ≠ 0 := by positivity
+  apply mul_left_cancel₀ hm
+  linear_combination ((m : ℚ) + 1) * h1 + h3 - 2 * (2 * (m : ℚ) + 1) * h2
 
-theorem a_eq (n : ℕ) : a n = (catalan n : ℚ) * ((n : ℚ) + 2) ^ 2 := by
-  have h := succ_mul_catalan_eq_centralBinom n
-  rw [Nat.centralBinom_eq_two_mul_choose] at h
-  have h' : (((2 * n).choose n : ℕ) : ℚ) = ((n : ℚ) + 1) * (catalan n : ℚ) := by
-    rw [← h]; push_cast; ring
+lemma a_eq (k : ℕ) : a k = ((k : ℚ) + 2) ^ 2 * (catalan k : ℚ) := by
   unfold a
-  rw [h']
+  have h : ((k : ℚ) + 1) * (catalan k : ℚ) = ((2 * k).choose k : ℚ) := by
+    have := succ_mul_catalan_eq_centralBinom k
+    rw [Nat.centralBinom_eq_two_mul_choose] at this
+    exact_mod_cast this
+  have hk : ((k : ℚ) + 1) ≠ 0 := by positivity
+  rw [← h]
   field_simp
 
-theorem hG : PowerSeries.mk a =
-    X * d⁄dX ℚ (X * d⁄dX ℚ K) + 4 * (X * d⁄dX ℚ K) + 4 * K := by
-  ext n
-  have h4 : ∀ f : ℚ⟦X⟧, coeff n (4 * f) = 4 * coeff n f := by
-    intro f
-    rw [show (4 : ℚ⟦X⟧) = C (4 : ℚ) from (map_ofNat C 4).symm, coeff_C_mul]
-  rw [coeff_mk, map_add, map_add, h4, h4]
-  simp only [coeff_theta, coeff_K]
-  rw [a_eq]
-  ring
-
-theorem hD1 : d⁄dX ℚ K = K * K + X * K * d⁄dX ℚ K + X * K * d⁄dX ℚ K := by
-  have h := congrArg (d⁄dX ℚ) hK
-  rw [sq] at h
-  simp only [map_add, Derivation.leibniz, derivative_X, smul_eq_mul, derivative_one] at h
-  linear_combination -h
-
-theorem hD2 : d⁄dX ℚ (d⁄dX ℚ K) = 4 * K * d⁄dX ℚ K + 2 * X * (d⁄dX ℚ K) ^ 2 +
-    2 * X * K * d⁄dX ℚ (d⁄dX ℚ K) := by
-  have h := congrArg (d⁄dX ℚ) hD1
-  simp only [map_add, Derivation.leibniz, derivative_X, smul_eq_mul] at h
-  linear_combination h
-
-end OMA.A119574Proof
-
-open OMA.A119574Proof PowerSeries in
-theorem OMA.solution : type_of% @OMA.S_oeis_a119574.main := by
-  refine ⟨1 - 2 * X * K, by simp, by linear_combination (4 * X) * hK, ?_⟩
-  obtain ⟨u, hu_def⟩ : ∃ u, u = X * d⁄dX ℚ K := ⟨_, rfl⟩
-  obtain ⟨v, hv_def⟩ : ∃ v, v = X * d⁄dX ℚ u := ⟨_, rfl⟩
-  have G := hG
-  rw [← hu_def, ← hv_def] at G
-  have hDu : d⁄dX ℚ u = d⁄dX ℚ K + X * d⁄dX ℚ (d⁄dX ℚ K) := by
-    rw [hu_def]
-    simp only [Derivation.leibniz, derivative_X, smul_eq_mul]
+lemma main_id : (1 - 4 * X : ℚ⟦X⟧) ^ 2 * PowerSeries.mk a + (-1 + 14 * X - 36 * X ^ 2) * Cs
+    = 3 - 10 * X := by
+  have hL : (1 - 4 * X : ℚ⟦X⟧) ^ 2 * PowerSeries.mk a + (-1 + 14 * X - 36 * X ^ 2) * Cs
+      = PowerSeries.mk a - C (8 : ℚ) * (X * PowerSeries.mk a) + C (16 : ℚ) * (X ^ 2 * PowerSeries.mk a)
+        - Cs + C (14 : ℚ) * (X * Cs) - C (36 : ℚ) * (X ^ 2 * Cs) := by
+    simp only [map_ofNat]
     ring
-  have hu : u * (1 - 2 * X * K) = X * K ^ 2 := by
-    rw [hu_def]
-    linear_combination X * hD1
-  have hv : v * (1 - 2 * X * K) = X * K ^ 2 + 4 * X * K * u + 2 * X * u ^ 2 := by
-    rw [hv_def, hDu, hu_def]
-    linear_combination X * hD1 + X ^ 2 * hD2
-  rw [G]
-  linear_combination (2 * X * (1 - 2 * X * K) ^ 2) * hv +
-    (8 * X ^ 2 * K * (1 - 2 * X * K) + 4 * X ^ 2 * (u * (1 - 2 * X * K) + X * K ^ 2) +
-      8 * X * (1 - 2 * X * K) ^ 2) * hu +
-    (-14 * X + 36 * X ^ 2 + 36 * X ^ 2 * K - 36 * X ^ 3 * K ^ 2) * hK
+  have hR : (3 - 10 * X : ℚ⟦X⟧) = C (3 : ℚ) - C (10 : ℚ) * X := by simp only [map_ofNat]
+  have x1 : ∀ (φ : ℚ⟦X⟧) (k : ℕ), coeff (k + 1) (X * φ) = coeff k φ := fun φ k =>
+    coeff_succ_X_mul k φ
+  have x2 : ∀ (φ : ℚ⟦X⟧) (k : ℕ), coeff (k + 2) (X ^ 2 * φ) = coeff k φ := fun φ k =>
+    coeff_X_pow_mul φ 2 k
+  rw [hL, hR]
+  ext n
+  rcases n with _ | _ | n
+  · simp [Cs0, a_eq, coeff_X_pow_mul']
+    norm_num
+  · have y1 := x1 (PowerSeries.mk a) 0
+    have y2 := x1 Cs 0
+    simp only [zero_add] at y1 y2
+    simp only [map_add, map_sub, coeff_C_mul, coeff_mk, Cs_coeff, y1, y2, coeff_X_pow_mul',
+      coeff_C, coeff_one_X, a_eq]
+    norm_num
+  · have y1 : coeff (n + 2) (X * PowerSeries.mk a) = coeff (n + 1) (PowerSeries.mk a) :=
+      x1 (PowerSeries.mk a) (n + 1)
+    have y2 : coeff (n + 2) (X * Cs) = coeff (n + 1) Cs := x1 Cs (n + 1)
+    have z0 : coeff (n + 2) (C (3 : ℚ)) = 0 := by rw [coeff_C, if_neg (by omega)]
+    have z1 : coeff (n + 2) (X : ℚ⟦X⟧) = 0 := by rw [coeff_X, if_neg (by omega)]
+    simp only [map_add, map_sub, coeff_C_mul, coeff_mk, Cs_coeff, y1, y2, x2, z0, z1, a_eq]
+    have r1 := cat_rel n
+    have r2 := cat_rel (n + 1)
+    push_cast at r1 r2 ⊢
+    linear_combination ((n : ℚ) + 5) * r2 - 2 * (2 * (n : ℚ) + 7) * r1
+
+end OMA.P
+
+open OMA.P in
+theorem OMA.solution : type_of% @OMA.S_oeis_a119574.main := by
+  have hS2 : (1 - 2 * X * Cs) ^ 2 = 1 - 4 * X := by linear_combination (-4 * X) * Cs_eq
+  have hSne : (1 - 2 * X * Cs : ℚ⟦X⟧) ≠ 0 := by
+    intro h
+    have h' := congrArg constantCoeff h
+    simp at h'
+  refine ⟨1 - 2 * X * Cs, ?_, hS2, ?_⟩
+  · simp
+  · have key : (1 - 2 * X * Cs) * (2 * X * (1 - 2 * X * Cs) ^ 3 * PowerSeries.mk a
+        - (-1 + 14 * X - 36 * X ^ 2 + (1 - 2 * X * Cs) ^ 3)) = 0 := by
+      linear_combination ((2 * X * PowerSeries.mk a - 1) * ((1 - 2 * X * Cs) ^ 2 + (1 - 4 * X))) * hS2
+        + (2 * X) * main_id
+    exact sub_eq_zero.mp ((mul_eq_zero.mp key).resolve_left hSne)
