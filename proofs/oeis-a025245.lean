@@ -1,163 +1,250 @@
 import OMAStatements.S_oeis_a025245
 import Mathlib
 
-/-!
-Credit: @ivillar
-Proof: with B = sum_{n >= 1} s(n) x^n, the convolution recursion (together with s(1) = 1,
-s(2) = 1, s(3) = 2) says B^2 - (1 + x + x^2) B + x + x^2 + 2x^3 = 0, since for n >= 4 the full
-convolution [x^n] B^2 equals s(n) + s(n - 1) + s(n - 2). Then S = 1 + x + x^2 - 2B satisfies
-S^2 = R with R = 1 - 2x - x^2 - 6x^3 + x^4. Differentiating and multiplying by S gives
-R (2 S') = R' S, whose coefficients give a first-order recurrence for c(k) = [x^k] S. Since
-c(k + 3) = -4 a(k), the conjectured recurrence at n is minus one eighth of that relation at
-n - 2, rewritten in a.
--/
+namespace OMA.QC025245
 
-namespace OMAA025245Helpers
-open OMA.S_oeis_a025245 PowerSeries
 
-noncomputable def B (s : ℕ → ℤ) : ℚ⟦X⟧ := PowerSeries.mk (fun n => if n = 0 then 0 else (s n : ℚ))
+open PowerSeries Finset
 
-noncomputable def S (s : ℕ → ℤ) : ℚ⟦X⟧ := 1 + X + X ^ 2 - C 2 * B s
+/-- Coefficients of the square of a power series without constant term. -/
+lemma coeff_sq (a : ℕ → ℚ) (h0 : a 0 = 0) (n : ℕ) :
+    coeff (n + 2) ((PowerSeries.mk a) ^ 2) = ∑ k ∈ range (n + 1), a (k + 1) * a (n + 1 - k) := by
+  rw [pow_two, coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk,
+    Finset.sum_range_succ', Finset.sum_range_succ]
+  simp only [coeff_mk, h0, zero_mul, add_zero]
+  rw [show n + 2 - (n + 1 + 1) = 0 by omega, h0, mul_zero, add_zero]
+  apply Finset.sum_congr rfl
+  intro k hk
+  have hk' : k < n + 1 := Finset.mem_range.mp hk
+  have e : n + 2 - (k + 1) = n + 1 - k := by omega
+  rw [e]
 
-theorem cB (s : ℕ → ℤ) (n : ℕ) : coeff n (B s) = if n = 0 then 0 else (s n : ℚ) := by
-  simp [B]
+lemma coeff_sq_zero (a : ℕ → ℚ) (h0 : a 0 = 0) : coeff 0 ((PowerSeries.mk a) ^ 2) = 0 := by
+  rw [pow_two, coeff_mul]
+  simp [h0]
 
-theorem cB0 (s : ℕ → ℤ) : coeff 0 (B s) = 0 := by
-  simp [B]
+lemma coeff_sq_one (a : ℕ → ℚ) (h0 : a 0 = 0) : coeff 1 ((PowerSeries.mk a) ^ 2) = 0 := by
+  rw [pow_two, coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
+  simp [Finset.sum_range_succ, h0]
 
-theorem cBs (s : ℕ → ℤ) (n : ℕ) (h : n ≠ 0) : coeff n (B s) = (s n : ℚ) := by
-  simp [B, h]
-
-theorem convB (s : ℕ → ℤ) (h1 : s 1 = 1) (h2 : s 2 = 1)
-    (hr : ∀ n : ℕ, 4 ≤ n → s n = ∑ k ∈ Finset.Icc 1 (n - 3), s k * s (n - k)) (q : ℕ) :
-    coeff (q + 4) (B s * B s) = (s (q + 4) : ℚ) + s (q + 3) + s (q + 2) := by
-  have hI : ∑ k ∈ Finset.Icc 1 (q + 1), (s k : ℚ) * s (q + 4 - k) =
-      ∑ k ∈ Finset.range (q + 1), (s (k + 1) : ℚ) * s (q + 4 - (k + 1)) := by
-    apply Finset.sum_nbij' (fun k => k - 1) (fun k => k + 1)
-    · intro k hk
-      simp only [Finset.mem_Icc, Finset.mem_range] at hk ⊢
-      omega
-    · intro k hk
-      simp only [Finset.mem_Icc, Finset.mem_range] at hk ⊢
-      omega
-    · intro k hk
-      simp only [Finset.mem_Icc] at hk
-      show k - 1 + 1 = k
-      omega
-    · intro k _
-      show k + 1 - 1 = k
-      omega
-    · intro k hk
-      simp only [Finset.mem_Icc] at hk
-      show (s k : ℚ) * s (q + 4 - k) = s (k - 1 + 1) * s (q + 4 - (k - 1 + 1))
-      rw [Nat.sub_add_cancel hk.1]
-  have hq := hr (q + 4) (by omega)
-  rw [show q + 4 - 3 = q + 1 by omega] at hq
-  have hq' : (s (q + 4) : ℚ) = ∑ k ∈ Finset.Icc 1 (q + 1), (s k : ℚ) * s (q + 4 - k) := by
-    rw [hq]
-    push_cast
-    rfl
-  have hmid : ∑ k ∈ Finset.range (q + 1), coeff (k + 1) (B s) * coeff (q + 4 - (k + 1)) (B s) =
-      ∑ k ∈ Finset.range (q + 1), (s (k + 1) : ℚ) * s (q + 4 - (k + 1)) := by
-    apply Finset.sum_congr rfl
-    intro k hk
-    rw [Finset.mem_range] at hk
-    rw [cBs s (k + 1) (by omega), cBs s (q + 4 - (k + 1)) (by omega)]
-  rw [coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ,
-    Finset.sum_range_succ, Finset.sum_range_succ, Finset.sum_range_succ', hmid, hq', hI,
-    show q + 4 - (q + 2) = 2 by omega, show q + 4 - (q + 3) = 1 by omega,
-    show q + 4 - (q + 4) = 0 by omega]
-  simp only [cB0, cBs s 1 one_ne_zero, cBs s 2 two_ne_zero, cBs s (q + 2) (by omega),
-    cBs s (q + 3) (by omega), h1, h2, zero_mul, mul_zero]
-  push_cast
-  ring
-
-theorem quad (s : ℕ → ℤ) (h1 : s 1 = 1) (h2 : s 2 = 1) (h3 : s 3 = 2)
-    (hr : ∀ n : ℕ, 4 ≤ n → s n = ∑ k ∈ Finset.Icc 1 (n - 3), s k * s (n - k)) :
-    B s * B s - B s - X ^ 1 * B s - X ^ 2 * B s + X + X ^ 2 + C 2 * X ^ 3 = 0 := by
-  ext n
-  simp only [map_add, map_sub, coeff_C_mul, coeff_X_pow_mul', coeff_X, coeff_X_pow, map_zero]
-  rcases Nat.lt_or_ge n 4 with hn | hn
-  · interval_cases n <;>
-      norm_num [coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ,
-        cB, h1, h2, h3]
-  · obtain ⟨q, rfl⟩ : ∃ q, n = q + 4 := ⟨n - 4, by omega⟩
-    rw [convB s h1 h2 hr q, if_pos (by omega), if_pos (by omega), if_neg (by omega),
-      if_neg (by omega), if_neg (by omega), show q + 4 - 1 = q + 3 by omega,
-      show q + 4 - 2 = q + 2 by omega, cBs s (q + 4) (by omega), cBs s (q + 3) (by omega),
-      cBs s (q + 2) (by omega)]
-    ring
-
-theorem hS (s : ℕ → ℤ) (h1 : s 1 = 1) (h2 : s 2 = 1) (h3 : s 3 = 2)
-    (hr : ∀ n : ℕ, 4 ≤ n → s n = ∑ k ∈ Finset.Icc 1 (n - 3), s k * s (n - k)) :
-    S s ^ 2 = 1 - C 2 * X - X ^ 2 - C 6 * X ^ 3 + X ^ 4 := by
-  have q := quad s h1 h2 h3 hr
-  rw [map_ofNat C 2] at q
-  unfold S
-  rw [map_ofNat C 2, map_ofNat C 6]
-  linear_combination 4 * q
-
-theorem h1d (s : ℕ → ℤ) : d⁄dX ℚ (S s ^ 2) = 2 * S s * d⁄dX ℚ (S s) := by
-  rw [derivative_pow]; norm_num
-
-theorem h2d : d⁄dX ℚ (1 - C 2 * X - X ^ 2 - C 6 * X ^ 3 + X ^ 4 : ℚ⟦X⟧) =
-    -(C 2) - C 2 * X - C 18 * X ^ 2 + C 4 * X ^ 3 := by
-  ext k
-  rw [coeff_derivative]
-  rcases k with _ | _ | _ | _ | k <;> simp [coeff_X_pow, coeff_one, coeff_C] <;> norm_num
-
-theorem T (s : ℕ → ℤ) (hsq : S s ^ 2 = 1 - C 2 * X - X ^ 2 - C 6 * X ^ 3 + X ^ 4)
-    (j i1 i2 i3 i4 i5 : ℕ) (h1 : i1 = j + 1) (h2 : i2 = j + 1 + 1)
-    (h3 : i3 = j + 1 + 1 + 1) (h4 : i4 = j + 1 + 1 + 1 + 1) (h5 : i5 = j + 1 + 1 + 1 + 1 + 1) :
-    2 * ((j : ℚ) + 5) * coeff i5 (S s) - 4 * ((j : ℚ) + 4) * coeff i4 (S s)
-      - 2 * ((j : ℚ) + 3) * coeff i3 (S s) - 12 * ((j : ℚ) + 2) * coeff i2 (S s)
-      + 2 * ((j : ℚ) + 1) * coeff i1 (S s)
-      = -2 * coeff i4 (S s) - 2 * coeff i3 (S s) - 18 * coeff i2 (S s)
-        + 4 * coeff i1 (S s) := by
-  subst h1 h2 h3 h4 h5
-  have E0 : (1 - C 2 * X - X ^ 2 - C 6 * X ^ 3 + X ^ 4) * (C 2 * d⁄dX ℚ (S s)) =
-      (-(C 2) - C 2 * X - C 18 * X ^ 2 + C 4 * X ^ 3) * S s := by
-    rw [← h2d, ← hsq, h1d, map_ofNat C 2]
-    ring
-  have h := congrArg (coeff (j + 1 + 1 + 1 + 1)) E0
-  have eL : (1 - C 2 * X - X ^ 2 - C 6 * X ^ 3 + X ^ 4) * (C 2 * d⁄dX ℚ (S s)) =
-      C 2 * d⁄dX ℚ (S s) - C 2 * (C 2 * (X * d⁄dX ℚ (S s)))
-        - C 2 * (X * (X * d⁄dX ℚ (S s)))
-        - C 6 * (C 2 * (X * (X * (X * d⁄dX ℚ (S s)))))
-        + C 2 * (X * (X * (X * (X * d⁄dX ℚ (S s))))) := by ring
-  have eR : (-(C 2) - C 2 * X - C 18 * X ^ 2 + C 4 * X ^ 3) * S s =
-      -(C 2 * S s) - C 2 * (X * S s) - C 18 * (X * (X * S s))
-        + C 4 * (X * (X * (X * S s))) := by ring
-  rw [eL, eR] at h
-  simp only [map_add, map_sub, map_neg, coeff_C_mul, coeff_succ_X_mul, coeff_derivative] at h
-  push_cast at h
+/-- If the generating function G of `a` satisfies G^2 = L G - R with L = 1 + l1 X + l2 X^2 and
+R = r1 X + r2 X^2 + r3 X^3 + r4 X^4, then `a` satisfies a linear recurrence of order four with
+linear coefficients. -/
+theorem rec_of_quadratic (a : ℕ → ℚ) (l1 l2 r1 r2 r3 r4 : ℚ)
+    (hE : (PowerSeries.mk a) ^ 2 = (1 + C l1 * X + C l2 * X ^ 2) * PowerSeries.mk a
+      - (C r1 * X + C r2 * X ^ 2 + C r3 * X ^ 3 + C r4 * X ^ 4)) (N : ℕ) :
+    ((N : ℚ) + 6) * a (N + 6) + (l1 - 2 * r1) * (2 * (N : ℚ) + 9) * a (N + 5)
+      + (l1 ^ 2 + 2 * l2 - 4 * r2) * ((N : ℚ) + 3) * a (N + 4)
+      + (l1 * l2 - 2 * r3) * (2 * (N : ℚ) + 3) * a (N + 3)
+      + (l2 ^ 2 - 4 * r4) * (N : ℚ) * a (N + 2) = 0 := by
+  set G : PowerSeries ℚ := PowerSeries.mk a with hG
+  set G' : PowerSeries ℚ := derivative ℚ G with hG'
+  have hD : 2 * G * G' = (C l1 + 2 * C l2 * X) * G + (1 + C l1 * X + C l2 * X ^ 2) * G'
+      - (C r1 + 2 * C r2 * X + 3 * C r3 * X ^ 2 + 4 * C r4 * X ^ 3) := by
+    have h := congrArg (derivative ℚ) hE
+    simp only [map_add, map_sub, Derivation.leibniz, Derivation.leibniz_pow, derivative_C,
+      derivative_X, smul_eq_mul, nsmul_eq_mul, Derivation.map_one_eq_zero] at h
+    simp only [← hG'] at h
+    push_cast at h
+    linear_combination h
+  have hODE : G' + C (2 * l1 - 4 * r1) * (X * G') + C (l1 ^ 2 + 2 * l2 - 4 * r2) * (X ^ 2 * G')
+      + C (2 * l1 * l2 - 4 * r3) * (X ^ 3 * G') + C (l2 ^ 2 - 4 * r4) * (X ^ 4 * G')
+      - (C (l1 - 2 * r1) * G + C (l1 ^ 2 + 2 * l2 - 4 * r2) * (X * G)
+        + C (3 * l1 * l2 - 6 * r3) * (X ^ 2 * G) + C (2 * l2 ^ 2 - 8 * r4) * (X ^ 3 * G))
+      - (C r1 + C (2 * r2 - l1 * r1) * X + C (3 * r3 - 3 * l2 * r1) * X ^ 2
+        + C (l1 * r3 - 2 * l2 * r2 + 4 * r4) * X ^ 3 + C (2 * l1 * r4 - l2 * r3) * X ^ 4) = 0 := by
+    simp only [map_add, map_sub, map_mul, map_pow, map_ofNat]
+    linear_combination (2 * (C l1 + 2 * C l2 * X) - 4 * G') * hE
+      - ((1 + C l1 * X + C l2 * X ^ 2) - 2 * G) * hD
+  have h := congrArg (coeff (N + 5)) hODE
+  have d0 : coeff (N + 5) G' = a (N + 6) * ((N : ℚ) + 6) := by
+    rw [hG', coeff_derivative, hG, coeff_mk]; push_cast; ring
+  have d1 : coeff (N + 5) (X * G') = a (N + 5) * ((N : ℚ) + 5) := by
+    rw [coeff_succ_X_mul, hG', coeff_derivative, hG, coeff_mk]; push_cast; ring
+  have d2 : coeff (N + 5) (X ^ 2 * G') = a (N + 4) * ((N : ℚ) + 4) := by
+    rw [show N + 5 = N + 3 + 2 from rfl, coeff_X_pow_mul, hG', coeff_derivative, hG, coeff_mk]
+    push_cast; ring
+  have d3 : coeff (N + 5) (X ^ 3 * G') = a (N + 3) * ((N : ℚ) + 3) := by
+    rw [show N + 5 = N + 2 + 3 from rfl, coeff_X_pow_mul, hG', coeff_derivative, hG, coeff_mk]
+    push_cast; ring
+  have d4 : coeff (N + 5) (X ^ 4 * G') = a (N + 2) * ((N : ℚ) + 2) := by
+    rw [show N + 5 = N + 1 + 4 from rfl, coeff_X_pow_mul, hG', coeff_derivative, hG, coeff_mk]
+    push_cast; ring
+  have g0 : coeff (N + 5) G = a (N + 5) := by rw [hG, coeff_mk]
+  have g1 : coeff (N + 5) (X * G) = a (N + 4) := by rw [coeff_succ_X_mul, hG, coeff_mk]
+  have g2 : coeff (N + 5) (X ^ 2 * G) = a (N + 3) := by
+    rw [show N + 5 = N + 3 + 2 from rfl, coeff_X_pow_mul, hG, coeff_mk]
+  have g3 : coeff (N + 5) (X ^ 3 * G) = a (N + 2) := by
+    rw [show N + 5 = N + 2 + 3 from rfl, coeff_X_pow_mul, hG, coeff_mk]
+  have s0 : coeff (N + 5) (C r1 : PowerSeries ℚ) = 0 := by
+    rw [coeff_C, if_neg (by omega)]
+  have s1 : coeff (N + 5) (C (2 * r2 - l1 * r1) * X : PowerSeries ℚ) = 0 := by
+    rw [coeff_C_mul, coeff_X, if_neg (by omega), mul_zero]
+  have s2 : coeff (N + 5) (C (3 * r3 - 3 * l2 * r1) * X ^ 2 : PowerSeries ℚ) = 0 := by
+    rw [coeff_C_mul, coeff_X_pow, if_neg (by omega), mul_zero]
+  have s3 : coeff (N + 5) (C (l1 * r3 - 2 * l2 * r2 + 4 * r4) * X ^ 3 : PowerSeries ℚ) = 0 := by
+    rw [coeff_C_mul, coeff_X_pow, if_neg (by omega), mul_zero]
+  have s4 : coeff (N + 5) (C (2 * l1 * r4 - l2 * r3) * X ^ 4 : PowerSeries ℚ) = 0 := by
+    rw [coeff_C_mul, coeff_X_pow, if_neg (by omega), mul_zero]
+  simp only [LinearMap.map_add, LinearMap.map_sub, coeff_C_mul, d0, d1, d2, d3, d4, g0, g1, g2, g3,
+    s0, s1, s2, s3, s4, LinearMap.map_zero] at h
   linear_combination h
 
-theorem hs (s : ℕ → ℤ) (k i : ℕ) (hi : i = k + 3) : coeff i (S s) = -4 * a s k := by
-  subst hi
-  unfold S
-  rw [map_sub, map_add, map_add, coeff_one, coeff_X, coeff_X_pow, coeff_C_mul,
-    cBs s (k + 3) (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega),
-    show a s k = (s (k + 3) : ℚ) / 2 from rfl]
+
+/-- The right-hand side L G - R, expanded into monomial multiples of G. -/
+lemma rhs_expand (a : ℕ → ℚ) (l1 l2 r1 r2 r3 r4 : ℚ) :
+    (1 + C l1 * X + C l2 * X ^ 2) * PowerSeries.mk a
+      - (C r1 * X + C r2 * X ^ 2 + C r3 * X ^ 3 + C r4 * X ^ 4)
+    = PowerSeries.mk a + C l1 * (X * PowerSeries.mk a) + C l2 * (X ^ 2 * PowerSeries.mk a)
+      - C r1 * X - C r2 * X ^ 2 - C r3 * X ^ 3 - C r4 * X ^ 4 := by
   ring
 
-end OMAA025245Helpers
+lemma coeff_rhs_big (a : ℕ → ℚ) (l1 l2 r1 r2 r3 r4 : ℚ) (n : ℕ) :
+    coeff (n + 5) ((1 + C l1 * X + C l2 * X ^ 2) * PowerSeries.mk a
+      - (C r1 * X + C r2 * X ^ 2 + C r3 * X ^ 3 + C r4 * X ^ 4))
+    = a (n + 5) + l1 * a (n + 4) + l2 * a (n + 3) := by
+  rw [rhs_expand]
+  have e2 : coeff (n + 5) (X ^ 2 * PowerSeries.mk a) = a (n + 3) := by
+    rw [show n + 5 = n + 3 + 2 from rfl, coeff_X_pow_mul, coeff_mk]
+  simp only [LinearMap.map_add, LinearMap.map_sub, coeff_C_mul, coeff_succ_X_mul, coeff_mk, e2,
+    coeff_X, coeff_X_pow]
+  rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
+  ring
 
-open OMAA025245Helpers in
+lemma coeff_rhs_small (a : ℕ → ℚ) (l1 l2 r1 r2 r3 r4 : ℚ) (h0 : a 0 = 0) :
+    coeff 0 ((1 + C l1 * X + C l2 * X ^ 2) * PowerSeries.mk a
+        - (C r1 * X + C r2 * X ^ 2 + C r3 * X ^ 3 + C r4 * X ^ 4)) = 0
+    ∧ coeff 1 ((1 + C l1 * X + C l2 * X ^ 2) * PowerSeries.mk a
+        - (C r1 * X + C r2 * X ^ 2 + C r3 * X ^ 3 + C r4 * X ^ 4)) = a 1 - r1
+    ∧ coeff 2 ((1 + C l1 * X + C l2 * X ^ 2) * PowerSeries.mk a
+        - (C r1 * X + C r2 * X ^ 2 + C r3 * X ^ 3 + C r4 * X ^ 4)) = a 2 + l1 * a 1 - r2
+    ∧ coeff 3 ((1 + C l1 * X + C l2 * X ^ 2) * PowerSeries.mk a
+        - (C r1 * X + C r2 * X ^ 2 + C r3 * X ^ 3 + C r4 * X ^ 4)) = a 3 + l1 * a 2 + l2 * a 1 - r3
+    ∧ coeff 4 ((1 + C l1 * X + C l2 * X ^ 2) * PowerSeries.mk a
+        - (C r1 * X + C r2 * X ^ 2 + C r3 * X ^ 3 + C r4 * X ^ 4))
+        = a 4 + l1 * a 3 + l2 * a 2 - r4 := by
+  rw [rhs_expand]
+  have x0 : coeff 0 (X * PowerSeries.mk a) = 0 := coeff_zero_X_mul _
+  have x1 : coeff 1 (X * PowerSeries.mk a) = a 0 := by
+    rw [show (1 : ℕ) = 0 + 1 from rfl, coeff_succ_X_mul, coeff_mk]
+  have x2 : coeff 2 (X * PowerSeries.mk a) = a 1 := by
+    rw [show (2 : ℕ) = 1 + 1 from rfl, coeff_succ_X_mul, coeff_mk]
+  have x3 : coeff 3 (X * PowerSeries.mk a) = a 2 := by
+    rw [show (3 : ℕ) = 2 + 1 from rfl, coeff_succ_X_mul, coeff_mk]
+  have x4 : coeff 4 (X * PowerSeries.mk a) = a 3 := by
+    rw [show (4 : ℕ) = 3 + 1 from rfl, coeff_succ_X_mul, coeff_mk]
+  have y0 : coeff 0 (X ^ 2 * PowerSeries.mk a) = 0 := by
+    rw [coeff_X_pow_mul']; simp
+  have y1 : coeff 1 (X ^ 2 * PowerSeries.mk a) = 0 := by
+    rw [coeff_X_pow_mul']; simp
+  have y2 : coeff 2 (X ^ 2 * PowerSeries.mk a) = a 0 := by
+    rw [show (2 : ℕ) = 0 + 2 from rfl, coeff_X_pow_mul, coeff_mk]
+  have y3 : coeff 3 (X ^ 2 * PowerSeries.mk a) = a 1 := by
+    rw [show (3 : ℕ) = 1 + 2 from rfl, coeff_X_pow_mul, coeff_mk]
+  have y4 : coeff 4 (X ^ 2 * PowerSeries.mk a) = a 2 := by
+    rw [show (4 : ℕ) = 2 + 2 from rfl, coeff_X_pow_mul, coeff_mk]
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;>
+    (simp only [LinearMap.map_add, LinearMap.map_sub, coeff_C_mul, coeff_mk, x0, x1, x2, x3, x4,
+      y0, y1, y2, y3, y4, coeff_X, coeff_X_pow, h0]
+     norm_num)
+
+
+lemma sum_Icc_one (f : ℕ → ℚ) (m : ℕ) :
+    ∑ k ∈ Finset.Icc 1 m, f k = ∑ k ∈ Finset.range m, f (k + 1) := by
+  induction m with
+  | zero => simp
+  | succ m ih => rw [Finset.sum_Icc_succ_top (by omega), ih, Finset.sum_range_succ]
+
+/-- The recurrence satisfied by every sequence with a(n) = Sum_{k=1..n-3} a(k) a(n-k) for n >= 4. -/
+theorem conv_rec (a : ℕ → ℚ)
+    (hrec : ∀ n : ℕ, 4 ≤ n → a n = ∑ k ∈ Finset.Icc 1 (n - 3), a k * a (n - k)) (N : ℕ) :
+    ((N : ℚ) + 6) * a (N + 6) - a 1 * (2 * (N : ℚ) + 9) * a (N + 5)
+      + (a 1 ^ 2 - 2 * a 2) * ((N : ℚ) + 3) * a (N + 4)
+      + (a 1 * a 2 - 2 * a 3) * (2 * (N : ℚ) + 3) * a (N + 3)
+      + a 2 ^ 2 * (N : ℚ) * a (N + 2) = 0 := by
+  obtain ⟨b, hb⟩ : ∃ b : ℕ → ℚ, b = fun n => if n = 0 then 0 else a n := ⟨_, rfl⟩
+  have hb0 : b 0 = 0 := by simp [hb]
+  have hbn : ∀ m : ℕ, m ≠ 0 → b m = a m := fun m hm => by simp [hb, hm]
+  have hE : (PowerSeries.mk b) ^ 2 = (1 + C (a 1) * X + C (a 2) * X ^ 2) * PowerSeries.mk b
+      - (C (a 1) * X + C (a 2) * X ^ 2 + C (a 3) * X ^ 3 + C 0 * X ^ 4) := by
+    obtain ⟨c0, c1, c2, c3, c4⟩ := coeff_rhs_small b (a 1) (a 2) (a 1) (a 2) (a 3) 0 hb0
+    ext n
+    rcases n with _ | _ | _ | _ | _ | n
+    · rw [c0, coeff_sq_zero b hb0]
+    · rw [c1, coeff_sq_one b hb0, hbn 1 (by omega)]
+      ring
+    · rw [c2, coeff_sq b hb0 0]
+      simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
+      rw [hbn 1 (by omega), hbn 2 (by omega)]
+      ring
+    · rw [c3, coeff_sq b hb0 1]
+      simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
+      norm_num
+      rw [hbn 1 (by omega), hbn 2 (by omega), hbn 3 (by omega)]
+      ring
+    · rw [c4, coeff_sq b hb0 2]
+      simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
+      norm_num
+      have h4 := hrec 4 (le_refl 4)
+      have e41 : Finset.Icc 1 (4 - 3) = {1} := by decide
+      rw [e41, Finset.sum_singleton] at h4
+      norm_num at h4
+      rw [hbn 1 (by omega), hbn 2 (by omega), hbn 3 (by omega), hbn 4 (by omega), h4]
+      ring
+    · rw [coeff_rhs_big, show n + 5 = n + 3 + 2 from rfl, coeff_sq b hb0 (n + 3)]
+      have h := hrec (n + 5) (by omega)
+      rw [show n + 5 - 3 = n + 2 by omega, sum_Icc_one] at h
+      rw [show n + 3 + 1 = n + 2 + 1 + 1 from rfl, Finset.sum_range_succ, Finset.sum_range_succ]
+      have e1 : n + 2 + 1 + 1 - (n + 2) = 2 := by omega
+      have e2 : n + 2 + 1 + 1 - (n + 2 + 1) = 1 := by omega
+      rw [e1, e2]
+      have e3 : ∑ k ∈ Finset.range (n + 2), b (k + 1) * b (n + 2 + 1 + 1 - k)
+          = ∑ k ∈ Finset.range (n + 2), a (k + 1) * a (n + 5 - (k + 1)) := by
+        refine Finset.sum_congr rfl (fun k hk => ?_)
+        rw [Finset.mem_range] at hk
+        rw [hbn (k + 1) (by omega), hbn (n + 2 + 1 + 1 - k) (by omega),
+          show n + 2 + 1 + 1 - k = n + 5 - (k + 1) by omega]
+      rw [e3, ← h, hbn (n + 2 + 1) (by omega), hbn 2 (by omega), hbn (n + 2 + 1 + 1) (by omega),
+        hbn 1 (by omega), hbn (n + 3 + 2) (by omega)]
+      rw [show n + 3 + 2 = n + 5 from rfl]
+      ring
+  have h := rec_of_quadratic b (a 1) (a 2) (a 1) (a 2) (a 3) 0 hE N
+  rw [hbn (N + 6) (by omega), hbn (N + 5) (by omega), hbn (N + 4) (by omega), hbn (N + 3) (by omega),
+    hbn (N + 2) (by omega)] at h
+  linear_combination h
+
+end OMA.QC025245
+
 theorem OMA.solution : type_of% @OMA.S_oeis_a025245.main := by
-  intro s h1 h2 h3 hr n hn
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 5 := ⟨n - 5, by omega⟩
-  rw [show m + 5 - 1 = m + 4 by omega, show m + 5 - 2 = m + 3 by omega,
-    show m + 5 - 3 = m + 2 by omega, show m + 5 - 4 = m + 1 by omega]
-  push_cast
-  have t := T s (hS s h1 h2 h3 hr) (m + 3) (m + 4) (m + 5) (m + 6) (m + 7) (m + 8) (by omega)
-    (by omega) (by omega) (by omega) (by omega)
-  have g8 := hs s (m + 5) (m + 8) (by omega)
-  have g7 := hs s (m + 4) (m + 7) (by omega)
-  have g6 := hs s (m + 3) (m + 6) (by omega)
-  have g5 := hs s (m + 2) (m + 5) (by omega)
-  have g4 := hs s (m + 1) (m + 4) (by omega)
-  push_cast at t
-  linear_combination (-1 / 8 : ℚ) * t + (((m : ℚ) + 8) / 4) * g8
-    - ((2 * (m : ℚ) + 13) / 4) * g7 - (((m : ℚ) + 5) / 4) * g6
-    - ((6 * (m : ℚ) + 21) / 4) * g5 + (((m : ℚ) + 2) / 4) * g4
+  intro s h1 h2 h3 hrec n hn
+  obtain ⟨M, rfl⟩ : ∃ M, n = M + 5 := ⟨n - 5, by omega⟩
+  have hq : ∀ n : ℕ, 4 ≤ n → (fun m => (s m : ℚ)) n
+      = ∑ k ∈ Finset.Icc 1 (n - 3), (fun m => (s m : ℚ)) k * (fun m => (s m : ℚ)) (n - k) := by
+    intro n hn
+    show (s n : ℚ) = ∑ k ∈ Finset.Icc 1 (n - 3), (s k : ℚ) * (s (n - k) : ℚ)
+    rw [hrec n hn]
+    push_cast
+    rfl
+  have h := OMA.QC025245.conv_rec (fun m => (s m : ℚ)) hq (M + 2)
+  beta_reduce at h
+  rw [h1, h2, h3] at h
+  have e1 : M + 5 - 1 = M + 4 := by omega
+  have e2 : M + 5 - 2 = M + 3 := by omega
+  have e3 : M + 5 - 3 = M + 2 := by omega
+  have e4 : M + 5 - 4 = M + 1 := by omega
+  simp only [e1, e2, e3, e4]
+  unfold OMA.S_oeis_a025245.a
+  have i0 : M + 5 + 3 = M + 8 := by omega
+  have i1 : M + 4 + 3 = M + 7 := by omega
+  have i2 : M + 3 + 3 = M + 6 := by omega
+  have i3 : M + 2 + 3 = M + 5 := by omega
+  have i4 : M + 1 + 3 = M + 4 := by omega
+  have j2 : M + 2 + 2 = M + 4 := by omega
+  have j3 : M + 2 + 3 = M + 5 := by omega
+  have j4 : M + 2 + 4 = M + 6 := by omega
+  have j5 : M + 2 + 5 = M + 7 := by omega
+  have j6 : M + 2 + 6 = M + 8 := by omega
+  simp only [i0, i1, i2, i3, i4]
+  simp only [j2, j3, j4, j5, j6] at h
+  push_cast at h ⊢
+  linear_combination (1 / 2 : ℚ) * h
