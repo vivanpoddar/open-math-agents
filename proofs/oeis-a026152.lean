@@ -1,664 +1,343 @@
 import OMAStatements.S_oeis_a026152
+import Mathlib
 
-/-!
-OEIS A026152 (Clark Kimberling): a(n) = T(n,n-1), where T is the array in A026148.
-Conjecture: -(n+7)*(31*n-87)*a(n) +(164*n^2+313*n-2115)*a(n-1) +(-182*n^2+229*n+891)*a(n-2) +(-164*n^2+59*n+519)*a(n-3) +3*(71*n-104)*(n-3)*a(n-4)=0.
+open OMA.S_oeis_a026152 Polynomial
 
-Proof (kernel method). With u(m, d) = T(m+2, m+4-d), the row polynomials E_m(y) = sum_d u(m, d) y^d
-satisfy y E_(m+1) = (1 + y + y^2) E_m - u(m, 0) (`row_poly`); at the kernel root y = X M, M the
-Motzkin series, they telescope to F_0 = M E_0 (`kernel`), so X^4 F_0 = P_0 + Q_0 M (`hF0`). The
-right edge F_0 = 1 + X (F_0 + F_1) and the recursion along the diagonals (`vert`) give X^(d+4) F_d =
-P_d + Q_d M (`hF`). The target T(n, n - k) is the diagonal d = k + 2 at n = m + 2 (`G`, `hG`);
-Mathar's recurrence is the differential equation L G = B in θ = X d/dX, an identity linear in M once
-θ M is replaced by its value from the Motzkin equation (`θM`, `ode`); the coefficient of X^n is the
-recurrence (`recur`).
--/
+namespace OMA.P
 
-namespace OMA.S_oeis_a026152
+/-- coefficients of the powers of the polynomial -/
+noncomputable def c (m j : ℕ) : ℤ := ((1 + X + X ^ 2 : ℤ[X]) ^ m).coeff j
 
-open Finset PowerSeries
-
-
-/-! ### The operator θ = X d/dX on rational power series -/
-
-/-- θ multiplies the n-th coefficient by n. -/
-noncomputable def θ (F : ℚ⟦X⟧) : ℚ⟦X⟧ := PowerSeries.mk fun n => (n : ℚ) * coeff n F
-
-lemma coeff_θ (F : ℚ⟦X⟧) (n : ℕ) : coeff n (θ F) = n * coeff n F := coeff_mk _ _
-
-lemma θ_add (F G : ℚ⟦X⟧) : θ (F + G) = θ F + θ G := by
-  ext n
-  simp [coeff_θ, mul_add]
-
-lemma θ_sub (F G : ℚ⟦X⟧) : θ (F - G) = θ F - θ G := by
-  ext n
-  simp [coeff_θ, mul_sub]
-
-lemma θ_mul (F G : ℚ⟦X⟧) : θ (F * G) = θ F * G + F * θ G := by
-  ext n
-  simp only [coeff_θ, map_add, coeff_mul, mul_sum, ← sum_add_distrib]
-  refine sum_congr rfl (fun p hp => ?_)
-  rw [HasAntidiagonal.mem_antidiagonal] at hp
-  rw [← hp]
-  push_cast
-  ring
-
-lemma θ_C (c : ℚ) : θ (C c) = 0 := by
-  ext n
-  rw [coeff_θ, coeff_C]
-  split_ifs with h <;> simp [h]
-
-lemma θ_one : θ 1 = 0 := by
-  rw [← map_one C, θ_C]
-
-lemma θ_ofNat (c : ℕ) [c.AtLeastTwo] : θ (no_index (OfNat.ofNat c : ℚ⟦X⟧)) = 0 := by
-  rw [← map_ofNat C c, θ_C]
-
-lemma θ_X : θ X = X := by
-  ext n
-  rw [coeff_θ, coeff_X]
-  split_ifs with h <;> simp [h]
-
-lemma θ_X_pow (k : ℕ) : θ (X ^ k) = (k : ℚ⟦X⟧) * X ^ k := by
-  ext n
-  rw [coeff_θ, coeff_X_pow, ← map_natCast C, coeff_C_mul, coeff_X_pow]
-  split_ifs with h <;> simp [h]
-
-/-! ### The Motzkin series -/
-
-/-- The Motzkin numbers: m(n+1) = m(n) + sum_(k<n) m(k) m(n-1-k). -/
-def mz : ℕ → ℚ
-  | 0 => 1
-  | n + 1 => mz n + ∑ k : Fin n, mz k * mz (n - 1 - k)
-
-/-- The Motzkin series M = 1 + X M + X^2 M^2. -/
-noncomputable def M : ℚ⟦X⟧ := PowerSeries.mk mz
-
-lemma M_quad : M = 1 + X * M + X ^ 2 * M ^ 2 := by
-  ext n
-  rcases n with _ | _ | m
-  · simp [M, mz]
-  · simp [M, mz, coeff_X_pow_mul', coeff_one]
-  · have h1 : coeff (m + 1 + 1) (X * M) = mz (m + 1) := by
-      rw [coeff_succ_X_mul]
-      simp [M]
-    have h2 : coeff (m + 1 + 1) (X ^ 2 * M ^ 2) = ∑ p ∈ antidiagonal m, mz p.1 * mz p.2 := by
-      rw [coeff_X_pow_mul', if_pos (by omega), show m + 1 + 1 - 2 = m by omega, pow_two, coeff_mul]
-      simp [M]
-    rw [map_add, map_add, h1, h2, coeff_one, if_neg (by omega), zero_add]
-    simp only [M, coeff_mk]
-    rw [mz, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, ← Fin.sum_univ_eq_sum_range]
-    simp
-
-lemma M_const : constantCoeff M = 1 := by
-  simp [M, ← coeff_zero_eq_constantCoeff_apply, mz]
-
-/-- θ M from the quadratic: (1 - 2X - 3X^2) θ M = (3X^2 + 3X - 2) M + 2. -/
-lemma θM : (1 - 2 * X - 3 * X ^ 2) * θ M = (3 * X ^ 2 + 3 * X - 2) * M + 2 := by
-  have hq := M_quad
-  have h := congrArg θ hq
-  rw [θ_add, θ_add, θ_one, θ_mul, θ_mul, θ_X, θ_X_pow, pow_two M, θ_mul] at h
-  push_cast at h
-  linear_combination (1 - X - 2 * X ^ 2 * M) * h + (2 + 4 * X ^ 2 * M + 4 * X ^ 2 * θ M) * hq
-
-lemma M_ne_zero : M ≠ 0 := by
-  intro h
-  have := M_const
-  rw [h, map_zero] at this
-  exact zero_ne_one this
-
-/-- The coefficients of A * B up to K only see those of B up to K. -/
-lemma coeff_mul_low (A B : ℚ⟦X⟧) (K : ℕ) (h : ∀ j ≤ K, coeff j B = 0) : coeff K (A * B) = 0 := by
-  rw [coeff_mul]
-  refine sum_eq_zero (fun p hp => ?_)
-  rw [HasAntidiagonal.mem_antidiagonal] at hp
-  rw [h p.2 (by omega), mul_zero]
-
-lemma coeff_X_pow_mul_low (W : ℚ⟦X⟧) (K : ℕ) : coeff K (X ^ (K + 1) * W) = 0 := by
-  rw [coeff_X_pow_mul', if_neg (by omega)]
-
-/-- Telescoping X M E(m+2) = M E(m+1) - c(m). -/
-lemma telescope (E c : ℕ → ℚ⟦X⟧) (h : ∀ m, X * M * E (m + 2) = M * E (m + 1) - c m) (N : ℕ) :
-    X * M * E 1 = ∑ m ∈ range N, X ^ (m + 1) * c m + X ^ (N + 1) * (M * E (N + 1)) := by
-  induction N with
-  | zero =>
-    simp only [range_zero, sum_empty, zero_add, pow_one]
+lemma cBk (m k : ℕ) : c (m + 1) k = c m k + (if 1 ≤ k then c m (k - 1) else 0) + (if 2 ≤ k then c m (k - 2) else 0) := by
+  unfold c
+  have e : (1 + X + X ^ 2 : ℤ[X]) ^ (m + 1) = (1 + X + X ^ 2 : ℤ[X]) ^ m + (1 + X + X ^ 2 : ℤ[X]) ^ m * X ^ 1 + (1 + X + X ^ 2 : ℤ[X]) ^ m * X ^ 2 := by
+    rw [pow_succ]
     ring
-  | succ N ih =>
-    rw [ih, sum_range_succ]
-    linear_combination (-X ^ (N + 1)) * h N
+  rw [e]
+  simp only [coeff_add, coeff_mul_X_pow']
 
-lemma θ_neg (F : ℚ⟦X⟧) : θ (-F) = -θ F := by
-  ext n
-  simp [coeff_θ]
+lemma coeff_theta (p : ℤ[X]) (k : ℕ) : (X * derivative p).coeff k = (k : ℤ) * p.coeff k := by
+  rcases k with _ | k
+  · simp
+  · rw [coeff_X_mul, coeff_derivative]
+    push_cast
+    ring
 
-lemma ne_zero_of_constantCoeff {G : ℚ⟦X⟧} (h : constantCoeff G ≠ 0) : G ≠ 0 := by
-  intro hG
-  rw [hG, map_zero] at h
-  exact h rfl
+lemma hd (m : ℕ) : ∀ Q : ℤ[X], Q = (1 + X + X ^ 2 : ℤ[X]) ^ m →
+    X * derivative Q + X * derivative Q * X ^ 1 + X * derivative Q * X ^ 2
+      = C (m : ℤ) * (Q * X ^ 1 + C 2 * (Q * X ^ 2)) := by
+  intro Q hQ
+  subst hQ
+  rcases m with _ | k
+  · simp
+  · have hp : derivative (1 + X + X ^ 2 : ℤ[X]) = 1 + C 2 * X := by
+      simp only [derivative_add, derivative_one, derivative_X, derivative_X_pow, zero_add, map_ofNat]
+      norm_num
+    rw [derivative_pow, hp]
+    simp only [Nat.add_sub_cancel, map_ofNat]
+    push_cast
+    ring
 
-/-- The polynomial sum_i cs_i X^i. -/
-noncomputable def pl (cs : List ℚ) : ℚ⟦X⟧ := ∑ i ∈ range cs.length, C (cs.getD i 0) * X ^ i
+lemma cAk (m k : ℕ) : (k : ℤ) * c m k + (if 1 ≤ k then ((k - 1 : ℕ) : ℤ) * c m (k - 1) else 0) + (if 2 ≤ k then ((k - 2 : ℕ) : ℤ) * c m (k - 2) else 0)
+    = (m : ℤ) * ((if 1 ≤ k then c m (k - 1) else 0) + 2 * (if 2 ≤ k then c m (k - 2) else 0)) := by
+  have h := congrArg (fun p : ℤ[X] => p.coeff k) (hd m _ rfl)
+  simp only [coeff_add, coeff_C_mul, coeff_mul_X_pow', coeff_theta] at h
+  unfold c
+  split_ifs at h ⊢ <;> simp_all <;> linarith
 
-lemma coeff_pl_mul (cs : List ℚ) (G : ℚ⟦X⟧) (n : ℕ) (h : cs.length ≤ n + 1) :
-    coeff n (pl cs * G) = ∑ i ∈ range cs.length, cs.getD i 0 * coeff (n - i) G := by
-  unfold pl
-  rw [sum_mul, map_sum]
-  refine sum_congr rfl (fun i hi => ?_)
-  rw [mem_range] at hi
-  rw [mul_assoc, coeff_C_mul, coeff_X_pow_mul', if_pos (by omega)]
+/-- coefficients with integer index (zero for negative index) -/
+noncomputable def cz (m : ℕ) (j : ℤ) : ℤ := if 0 ≤ j then c m j.toNat else 0
 
-lemma coeff_pl_big (cs : List ℚ) (n : ℕ) (h : cs.length ≤ n) : coeff n (pl cs) = 0 := by
-  unfold pl
-  rw [map_sum]
-  refine sum_eq_zero (fun i hi => ?_)
-  rw [mem_range] at hi
-  rw [coeff_C_mul, coeff_X_pow, if_neg (by omega), mul_zero]
+lemma cz_nat (m j : ℕ) : cz m (j : ℤ) = c m j := by simp [cz]
 
-/-! ### The array A026148 -/
+lemma cz_neg (m : ℕ) (j : ℤ) (h : j < 0) : cz m j = 0 := by simp [cz, not_le.mpr h]
 
-lemma T_big (m k : ℕ) (h : m + 4 < k) : T (m + 2) k = 0 := by
-  cases m with
-  | zero => simp only [T]; rw [if_neg (by omega), if_neg (by omega)]
-  | succ m => rw [T, if_pos (by omega)]
+lemma cz_e (m k : ℕ) (j : ℤ) (h : j = k) : cz m j = c m k := by
+  subst h
+  exact cz_nat m k
 
-lemma T_zero (m : ℕ) : T (m + 2) 0 = 1 := by
-  cases m with
-  | zero => rfl
-  | succ m => rw [T, if_neg (by omega), if_pos rfl]
-
-lemma T_one (m : ℕ) : T (m + 2) 1 = m + 1 := by
-  cases m with
-  | zero => rfl
-  | succ m => rw [T, if_neg (by omega), if_neg (by omega), if_pos rfl]
-
-lemma T_edge (m : ℕ) : T (m + 3) (m + 5) = T (m + 2) (m + 3) + T (m + 2) (m + 4) := by
-  rw [T, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_pos rfl]
-
-lemma T_rec (m k : ℕ) (h1 : 2 ≤ k) (h2 : k ≤ m + 4) :
-    T (m + 3) k = T (m + 2) (k - 2) + T (m + 2) (k - 1) + T (m + 2) k := by
-  rw [T, if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
-
-/-- u(m, d) = T(m + 2, m + 4 - d): the d-th diagonal from the right edge of row m + 2 (0 for
-d > m + 4). -/
-def u (m d : ℕ) : ℕ := if d ≤ m + 4 then T (m + 2) (m + 4 - d) else 0
-
-lemma u_big (m d : ℕ) (h : m + 4 < d) : u m d = 0 := by
-  rw [u, if_neg (by omega)]
-
-lemma u_eqT (m d : ℕ) (h : d ≤ m + 4) : u m d = T (m + 2) (m + 4 - d) := by
-  rw [u, if_pos h]
-
-/-- The right edge: u(m+1, 0) = u(m, 0) + u(m, 1). -/
-lemma u_edge (m : ℕ) : u (m + 1) 0 = u m 0 + u m 1 := by
-  rw [u_eqT (m + 1) 0 (by omega), u_eqT m 0 (by omega), u_eqT m 1 (by omega),
-    show m + 1 + 4 - 0 = m + 5 by omega, show m + 1 + 2 = m + 3 by omega, T_edge,
-    show m + 4 - 0 = m + 4 by omega, show m + 4 - 1 = m + 3 by omega, add_comm]
-
-lemma u_rec (m d : ℕ) (h1 : 1 ≤ d) (h2 : d ≤ m + 3) :
-    u (m + 1) d = u m (d - 1) + u m d + u m (d + 1) := by
-  rw [u_eqT (m + 1) d (by omega), show m + 1 + 2 = m + 3 by omega,
-    T_rec m _ (by omega) (by omega), u_eqT m (d - 1) (by omega), u_eqT m d (by omega),
-    u_eqT m (d + 1) (by omega), show m + 1 + 4 - d - 2 = m + 4 - (d + 1) by omega,
-    show m + 1 + 4 - d - 1 = m + 4 - d by omega, show m + 1 + 4 - d = m + 4 - (d - 1) by omega]
-  ring
-
-/-- The row polynomial sum_d u(m, d) y^d of row m + 2. -/
-noncomputable def rowP (m : ℕ) : Polynomial ℚ :=
-  ∑ d ∈ range (m + 5), Polynomial.C (u m d : ℚ) * Polynomial.X ^ d
-
-lemma coeff_rowP (m e : ℕ) : (rowP m).coeff e = (u m e : ℚ) := by
-  unfold rowP
-  rw [Polynomial.finsetSum_coeff]
-  simp only [Polynomial.coeff_C_mul_X_pow]
-  rw [sum_ite_eq]
+lemma cz_shift (m k i : ℕ) (z : ℤ) (hz : z = (k : ℤ) - i) :
+    cz m z = if i ≤ k then c m (k - i) else 0 := by
   split_ifs with h
-  · rfl
-  · rw [mem_range] at h
-    rw [u_big m e (by omega)]
-    simp
+  · exact cz_e m (k - i) z (by rw [hz]; push_cast [Nat.cast_sub h]; ring)
+  · exact cz_neg _ _ (by omega)
 
-/-- The row recursion as a polynomial identity: only the right edge needs a correction. -/
-lemma row_poly (m : ℕ) :
-    Polynomial.X ^ 1 * rowP (m + 1) + Polynomial.C (u m 0 : ℚ) =
-      rowP m + Polynomial.X ^ 1 * rowP m + Polynomial.X ^ 2 * rowP m := by
-  ext e
-  simp only [Polynomial.coeff_add, Polynomial.coeff_C, Polynomial.coeff_X_pow_mul', coeff_rowP]
-  rcases (show e = 0 ∨ e = 1 ∨ (2 ≤ e ∧ e ≤ m + 4) ∨ e = m + 5 ∨ e = m + 6 ∨ m + 6 < e by omega)
-    with h | h | h | h | h | h
-  · subst h
+lemma cz_shift_mul (m k i : ℕ) (z : ℤ) (hz : z = (k : ℤ) - i) :
+    z * cz m z = if i ≤ k then ((k - i : ℕ) : ℤ) * c m (k - i) else 0 := by
+  split_ifs with h
+  · rw [cz_e m (k - i) z (by rw [hz]; push_cast [Nat.cast_sub h]; ring), hz]
+    push_cast [Nat.cast_sub h]
+    ring
+  · rw [cz_neg _ _ (by omega)]
+    ring
+
+lemma zB (L : ℕ) (j : ℤ) : cz (L + 1) j = cz L j + cz L (j - 1) + cz L (j - 2) := by
+  rcases lt_or_ge j 0 with h | h
+  · rw [cz_neg _ _ h, cz_neg _ _ h, cz_neg _ _ (by omega), cz_neg _ _ (by omega)]
+    ring
+  · obtain ⟨k, rfl⟩ := Int.eq_ofNat_of_zero_le h
+    rw [cz_nat, cz_nat, cz_shift L k 1 ((k : ℤ) - 1) (by push_cast; ring), cz_shift L k 2 ((k : ℤ) - 2) (by push_cast; ring)]
+    exact cBk L k
+
+lemma zA (L : ℕ) (j : ℤ) : j * cz L j + (j - 1) * cz L (j - 1) + (j - 2) * cz L (j - 2)
+    = (L : ℤ) * (cz L (j - 1) + 2 * cz L (j - 2)) := by
+  rcases lt_or_ge j 0 with h | h
+  · rw [cz_neg _ _ h, cz_neg _ _ (by omega), cz_neg _ _ (by omega)]
+    ring
+  · obtain ⟨k, rfl⟩ := Int.eq_ofNat_of_zero_le h
+    rw [cz_nat, cz_shift_mul L k 1 ((k : ℤ) - 1) (by push_cast; ring), cz_shift_mul L k 2 ((k : ℤ) - 2) (by push_cast; ring), cz_shift L k 1 ((k : ℤ) - 1) (by push_cast; ring), cz_shift L k 2 ((k : ℤ) - 2) (by push_cast; ring)]
+    exact cAk L k
+
+lemma zB' (L L' : ℕ) (j j1 j2 : ℤ) (hL : L' = L + 1) (h1 : j1 = j - 1) (h2 : j2 = j - 2) :
+    cz L' j = cz L j + cz L j1 + cz L j2 := by
+  subst hL h1 h2
+  exact zB L j
+
+lemma zA' (L : ℕ) (Lz j j1 j2 : ℤ) (hL : Lz = L) (h1 : j1 = j - 1) (h2 : j2 = j - 2) :
+    j * cz L j + j1 * cz L j1 + j2 * cz L j2 = Lz * (cz L j1 + 2 * cz L j2) := by
+  subst hL h1 h2
+  exact zA L j
+
+
+lemma cz0 (j : ℤ) : cz 0 j = if j = 0 then 1 else 0 := by
+  rcases lt_or_ge j 0 with h | h
+  · rw [cz_neg _ _ h, if_neg (by omega)]
+  · obtain ⟨k, rfl⟩ := Int.eq_ofNat_of_zero_le h
+    rw [cz_nat]
+    unfold c
+    rcases k with _ | k
+    · simp
+    · rw [if_neg (by omega)]
+      simp [coeff_one]
+
+lemma cz_big : ∀ (L : ℕ) (j : ℤ), 2 * (L : ℤ) < j → cz L j = 0 := by
+  intro L
+  induction L with
+  | zero =>
+    intro j h
+    rw [cz0, if_neg (by push_cast at h; omega)]
+  | succ L ih =>
+    intro j h
+    rw [zB L j, ih j (by push_cast at h; omega), ih (j - 1) (by push_cast at h; omega),
+      ih (j - 2) (by push_cast at h; omega)]
+    ring
+
+lemma cz_zero_idx (L : ℕ) : cz L 0 = 1 := by
+  induction L with
+  | zero => rw [cz0, if_pos rfl]
+  | succ L ih =>
+    rw [zB L 0, ih, cz_neg L (0 - 1) (by norm_num), cz_neg L (0 - 2) (by norm_num)]
+    ring
+
+lemma cz_one_idx (L : ℕ) : cz L 1 = L := by
+  induction L with
+  | zero =>
+    rw [cz0, if_neg (by norm_num)]
     simp
-  · subst h
-    simp only [if_pos (show 1 ≤ 1 by omega), if_neg (show ¬ (1 : ℕ) = 0 by omega),
-      if_neg (show ¬ 2 ≤ 1 by omega)]
-    rw [show 1 - 1 = 0 by rfl, u_edge m]
+  | succ L ih =>
+    rw [zB L 1, ih, show (1 : ℤ) - 1 = 0 by norm_num, cz_zero_idx, cz_neg L (1 - 2) (by norm_num)]
     push_cast
     ring
-  · simp only [if_pos (show 1 ≤ e by omega), if_neg (show ¬ e = 0 by omega),
-      if_pos (show 2 ≤ e by omega)]
-    rw [u_rec m (e - 1) (by omega) (by omega), show e - 1 - 1 = e - 2 by omega,
-      show e - 1 + 1 = e by omega]
-    push_cast
-    ring
-  · subst h
-    simp only [if_pos (show 1 ≤ m + 5 by omega), if_neg (show ¬ m + 5 = 0 by omega),
-      if_pos (show 2 ≤ m + 5 by omega)]
-    rw [u_eqT (m + 1) _ (by omega), show m + 1 + 4 - (m + 5 - 1) = 1 by omega,
-      show m + 1 + 2 = (m + 1) + 2 by rfl, T_one (m + 1), u_big m (m + 5) (by omega),
-      u_eqT m (m + 5 - 1) (by omega), show m + 4 - (m + 5 - 1) = 0 by omega, T_zero,
-      u_eqT m (m + 5 - 2) (by omega), show m + 4 - (m + 5 - 2) = 1 by omega, T_one]
-    push_cast
-    ring
-  · subst h
-    simp only [if_pos (show 1 ≤ m + 6 by omega), if_neg (show ¬ m + 6 = 0 by omega),
-      if_pos (show 2 ≤ m + 6 by omega)]
-    rw [u_eqT (m + 1) _ (by omega), show m + 1 + 4 - (m + 6 - 1) = 0 by omega,
-      show m + 1 + 2 = (m + 1) + 2 by rfl, T_zero (m + 1), u_big m (m + 6) (by omega),
-      u_big m (m + 6 - 1) (by omega), u_eqT m (m + 6 - 2) (by omega),
-      show m + 4 - (m + 6 - 2) = 0 by omega, T_zero]
-    norm_num
-  · simp only [if_pos (show 1 ≤ e by omega), if_neg (show ¬ e = 0 by omega),
-      if_pos (show 2 ≤ e by omega)]
-    rw [u_big (m + 1) _ (by omega), u_big m e (by omega), u_big m (e - 1) (by omega),
-      u_big m (e - 2) (by omega)]
-    norm_num
 
-/-- The row polynomial at the kernel root X M. -/
-noncomputable def E (m : ℕ) : ℚ⟦X⟧ := Polynomial.aeval (X * M) (rowP m)
+/-- the reflected combination giving the entries of the truncated array -/
+noncomputable def Rf (L : ℕ) (k : ℤ) : ℤ :=
+  cz L k + cz L (k - 2) - cz L (2 * (L : ℤ) + 8 - k) - cz L (2 * (L : ℤ) + 6 - k)
 
-lemma XM_eq : X * M = X * (1 + X * M + (X * M) ^ 2) := by
-  linear_combination X * M_quad
-
-/-- The row recursion at the kernel root. -/
-lemma row_ps (m : ℕ) : X * M * E (m + 1) = M * E m - (u m 0 : ℚ⟦X⟧) := by
-  have h := congrArg (Polynomial.aeval (X * M)) (row_poly m)
-  simp only [map_add, map_mul, map_pow, Polynomial.aeval_X, Polynomial.aeval_C, map_natCast] at h
-  apply mul_left_cancel₀ (X_ne_zero (R := ℚ))
-  unfold E
-  linear_combination X * h - Polynomial.aeval (X * M) (rowP m) * XM_eq
-
-/-- The diagonal series F_d = sum_m u(m, d) X^m (row m + 2 at X^m). -/
-noncomputable def F (d : ℕ) : ℚ⟦X⟧ := PowerSeries.mk fun m => (u m d : ℚ)
-
-lemma E_zero : E 0 = 1 + X * M + 2 * (X * M) ^ 2 + (X * M) ^ 3 + (X * M) ^ 4 := by
-  have h0 : u 0 0 = 1 := by decide
-  have h1 : u 0 1 = 1 := by decide
-  have h2 : u 0 2 = 2 := by decide
-  have h3 : u 0 3 = 1 := by decide
-  have h4 : u 0 4 = 1 := by decide
-  unfold E rowP
-  simp only [show 0 + 5 = 5 by rfl, sum_range_succ, range_zero, sum_empty, zero_add, h0, h1, h2, h3,
-    h4]
-  simp only [map_add, map_mul, map_pow, Polynomial.aeval_C, Polynomial.aeval_X, Nat.cast_one,
-    Nat.cast_ofNat, map_one, map_ofNat, pow_zero, one_mul, pow_one]
-
-lemma low0 (N j : ℕ) (hj : j ≤ N) :
-    coeff j (∑ m ∈ range N, X ^ (m + 1) * ((u m 0 : ℕ) : ℚ⟦X⟧)) = coeff j (X * F 0) := by
-  rw [map_sum]
-  rcases j with _ | j
-  · rw [sum_eq_zero (fun m _ => by rw [coeff_X_pow_mul', if_neg (by omega)])]
-    simp
-  · rw [coeff_succ_X_mul, sum_eq_single j]
-    · rw [coeff_X_pow_mul', if_pos le_rfl, Nat.sub_self, ← map_natCast C, coeff_zero_C]
-      simp [F]
-    · intro m _ hm
-      rw [coeff_X_pow_mul']
-      split_ifs with h
-      · rw [← map_natCast C, coeff_C, if_neg (by omega)]
-      · rfl
-    · intro h
-      rw [mem_range] at h
-      omega
-
-/-- The kernel identity: the edge terms of the rows, summed, give F_0 = M E_0. -/
-lemma kernel : F 0 = M * (1 + X * M + 2 * (X * M) ^ 2 + (X * M) ^ 3 + (X * M) ^ 4) := by
-  rw [← E_zero]
-  apply mul_left_cancel₀ (X_ne_zero (R := ℚ))
-  ext K
-  have ht := telescope (fun j => E (j - 1)) (fun m => (u m 0 : ℚ⟦X⟧))
-    (fun m => by simpa using row_ps m) K
-  simp only [show (1 : ℕ) - 1 = 0 by rfl, show K + 1 - 1 = K by omega] at ht
-  have hd : X * F 0 - X * (M * E 0) =
-      (X * F 0 - ∑ m ∈ range K, X ^ (m + 1) * ((u m 0 : ℕ) : ℚ⟦X⟧)) - X ^ (K + 1) * (M * E K) := by
-    linear_combination -ht
-  have h0 : coeff K (X * F 0 - X * (M * E 0)) = 0 := by
-    rw [hd, map_sub, coeff_X_pow_mul_low, sub_zero, map_sub, low0 K K le_rfl, sub_self]
-  rwa [map_sub, sub_eq_zero] at h0
-
-/-- The right edge along the diagonals: F_0 = 1 + X (F_0 + F_1). -/
-lemma vert0 : F 0 = 1 + X * (F 0 + F 1) := by
-  ext n
-  rcases n with _ | m
-  · have : u 0 0 = 1 := by decide
-    simp [F, this]
-  · simp only [map_add, coeff_succ_X_mul, F, coeff_mk, coeff_one, u_edge m]
-    simp
-
-/-! ### The diagonals -/
-
-/-- The edge diagonal from the kernel identity: X^4 F_0 = P_0 + Q_0 M. -/
-lemma hF0 : (X ^ 4) * F 0 = (-1 + 2 * X - X ^ 2) + (1 - 3 * X + 2 * X ^ 2) * M := by
-  linear_combination X ^ 4 * kernel + ((-1 + 2 * X - X ^ 2) + (-X ^ 2 + X ^ 3 - X ^ 4) * M + (-X ^ 4) * M ^ 2 + (-X ^ 6) * M ^ 3) * M_quad
-
-lemma hF1 : (X ^ 5) * F 1 = (-1 + 3 * X - 3 * X ^ 2 + X ^ 3 - X ^ 4) + (1 - 4 * X + 5 * X ^ 2 - 2 * X ^ 3) * M := by
-  linear_combination (-X ^ 4) * vert0 + (1 - X) * hF0
-
-lemma vert1 : F 1 = 1 + X * (F 0 + F 1 + F 2) := by
-  have f0 : u 0 1 = 1 := by decide
-  ext n
-  rcases n with _ | m
-  · simp [F, f0]
-  · simp only [map_add, coeff_succ_X_mul, F, coeff_mk, map_sub, coeff_one, map_mul]
-    rw [u_rec m 1 (by omega) (by omega)]
-    simp
-
-lemma hF2 : (X ^ 6) * F 2 = (-1 + 4 * X - 5 * X ^ 2 + 2 * X ^ 3 - X ^ 4) + (1 - 5 * X + 8 * X ^ 2 - 4 * X ^ 3) * M := by
-  linear_combination (-X ^ 5) * vert1 + (1 - X) * hF1 + (-X ^ 2) * hF0
-
-lemma vert2 : F 2 = 2 + X * (F 1 + F 2 + F 3) := by
-  have f0 : u 0 2 = 2 := by decide
-  rw [show (2 : ℚ⟦X⟧) = C 2 from (map_ofNat C 2).symm]
-  ext n
-  rcases n with _ | m
-  · simp [F, f0]
-  · simp only [map_add, coeff_succ_X_mul, F, coeff_mk, map_sub, coeff_one, map_mul]
-    rw [u_rec m 2 (by omega) (by omega)]
-    simp
-
-lemma hF3 : (X ^ 7) * F 3 = (-1 + 5 * X - 8 * X ^ 2 + 4 * X ^ 3 - X ^ 6) + (1 - 6 * X + 12 * X ^ 2 - 8 * X ^ 3 - X ^ 4 + 2 * X ^ 5) * M := by
-  linear_combination (-X ^ 6) * vert2 + (1 - X) * hF2 + (-X ^ 2) * hF1
-
-/-- The target diagonal at index n = m + 2. -/
-noncomputable def G : ℚ⟦X⟧ := PowerSeries.mk fun n => if 2 ≤ n then (u (n - 2) 3 : ℚ) else 0
-
-lemma G_eq : G = X ^ 2 * F 3 := by
-  ext n
-  rw [coeff_X_pow_mul']
-  simp only [G, F, coeff_mk]
-
-lemma hG : (X ^ 5) * G = (-1 + 5 * X - 8 * X ^ 2 + 4 * X ^ 3 - X ^ 6) + (1 - 6 * X + 12 * X ^ 2 - 8 * X ^ 3 - X ^ 4 + 2 * X ^ 5) * M := by
-  linear_combination (X ^ 5) * G_eq + hF3
-
-/-! ### The differential equation and the recurrence -/
-
-lemma θR : θ (X ^ 5) = (5 * X ^ 5) := by
-  simp only [θ_add, θ_sub, θ_mul, θ_X_pow, θ_X, θ_ofNat, θ_one, θ_neg]
-  push_cast
+lemma Rf_succ (L : ℕ) (k : ℤ) : Rf (L + 1) k = Rf L k + Rf L (k - 1) + Rf L (k - 2) := by
+  unfold Rf
+  rw [zB L k, zB L (k - 2),
+    zB' L (L + 1) (2 * ((L + 1 : ℕ) : ℤ) + 8 - k) (2 * (L : ℤ) + 8 - (k - 1)) (2 * (L : ℤ) + 8 - k) rfl
+      (by push_cast; ring) (by push_cast; ring),
+    zB' L (L + 1) (2 * ((L + 1 : ℕ) : ℤ) + 6 - k) (2 * (L : ℤ) + 6 - (k - 1)) (2 * (L : ℤ) + 6 - k) rfl
+      (by push_cast; ring) (by push_cast; ring)]
+  rw [show (2 * ((L + 1 : ℕ) : ℤ) + 8 - k) = 2 * (L : ℤ) + 8 - (k - 2) by push_cast; ring,
+    show (2 * ((L + 1 : ℕ) : ℤ) + 6 - k) = 2 * (L : ℤ) + 6 - (k - 2) by push_cast; ring,
+    show k - 2 - 1 = k - 1 - 2 by ring]
   ring
 
-lemma θP : θ (-1 + 5 * X - 8 * X ^ 2 + 4 * X ^ 3 - X ^ 6) = (5 * X - 16 * X ^ 2 + 12 * X ^ 3 - 6 * X ^ 6) := by
-  simp only [θ_add, θ_sub, θ_mul, θ_X_pow, θ_X, θ_ofNat, θ_one, θ_neg]
-  push_cast
+lemma Rf_top (L : ℕ) (k : ℤ) (hk : k = (L : ℤ) + 4) : Rf L k = 0 := by
+  subst hk
+  unfold Rf
+  rw [show 2 * (L : ℤ) + 8 - ((L : ℤ) + 4) = (L : ℤ) + 4 by ring,
+    show 2 * (L : ℤ) + 6 - ((L : ℤ) + 4) = (L : ℤ) + 4 - 2 by ring]
   ring
 
-lemma θQ : θ (1 - 6 * X + 12 * X ^ 2 - 8 * X ^ 3 - X ^ 4 + 2 * X ^ 5) = (-6 * X + 24 * X ^ 2 - 24 * X ^ 3 - 4 * X ^ 4 + 10 * X ^ 5) := by
-  simp only [θ_add, θ_sub, θ_mul, θ_X_pow, θ_X, θ_ofNat, θ_one, θ_neg]
-  push_cast
+lemma Rf_zero (L : ℕ) : Rf L 0 = 1 := by
+  unfold Rf
+  rw [cz_zero_idx, cz_neg L (0 - 2) (by norm_num), cz_big L (2 * (L : ℤ) + 8 - 0) (by omega),
+    cz_big L (2 * (L : ℤ) + 6 - 0) (by omega)]
   ring
 
-lemma θΔ : θ (1 - 2 * X - 3 * X ^ 2) = (-2 * X - 6 * X ^ 2) := by
-  simp only [θ_add, θ_sub, θ_mul, θ_X_pow, θ_X, θ_ofNat, θ_one, θ_neg]
-  push_cast
+lemma Rf_one (L : ℕ) : Rf L 1 = L := by
+  unfold Rf
+  rw [cz_one_idx, cz_neg L (1 - 2) (by norm_num), cz_big L (2 * (L : ℤ) + 8 - 1) (by omega),
+    cz_big L (2 * (L : ℤ) + 6 - 1) (by omega)]
   ring
 
-lemma θK : θ (3 * X ^ 2 + 3 * X - 2) = (3 * X + 6 * X ^ 2) := by
-  simp only [θ_add, θ_sub, θ_mul, θ_X_pow, θ_X, θ_ofNat, θ_one, θ_neg]
+lemma T_succ (m k : ℕ) : T (m + 3) k =
+    if m + 5 < k then 0
+    else if k = 0 then 1
+    else if k = 1 then m + 2
+    else if k = m + 5 then T (m + 2) (m + 3) + T (m + 2) (m + 4)
+    else T (m + 2) (k - 2) + T (m + 2) (k - 1) + T (m + 2) k := by
+  rw [T]
+
+lemma T_eq : ∀ (m k : ℕ), k ≤ m + 5 → (T (m + 2) k : ℤ) = Rf (m + 1) k := by
+  intro m
+  induction m with
+  | zero =>
+    intro k hk
+    have e : Rf 1 (k : ℤ) = (if (k : ℤ) = 0 then 1 else 0) + (if (k : ℤ) - 1 = 0 then 1 else 0)
+        + (if (k : ℤ) - 2 = 0 then 1 else 0) + ((if (k : ℤ) - 2 = 0 then 1 else 0)
+        + (if (k : ℤ) - 2 - 1 = 0 then 1 else 0) + (if (k : ℤ) - 2 - 2 = 0 then 1 else 0))
+        - ((if 2 * ((1 : ℕ) : ℤ) + 8 - (k : ℤ) = 0 then 1 else 0) + (if 2 * ((1 : ℕ) : ℤ) + 8 - (k : ℤ) - 1 = 0 then 1 else 0)
+        + (if 2 * ((1 : ℕ) : ℤ) + 8 - (k : ℤ) - 2 = 0 then 1 else 0))
+        - ((if 2 * ((1 : ℕ) : ℤ) + 6 - (k : ℤ) = 0 then 1 else 0) + (if 2 * ((1 : ℕ) : ℤ) + 6 - (k : ℤ) - 1 = 0 then 1 else 0)
+        + (if 2 * ((1 : ℕ) : ℤ) + 6 - (k : ℤ) - 2 = 0 then 1 else 0)) := by
+      unfold Rf
+      rw [zB 0, zB 0, zB 0, zB 0]
+      simp only [cz0]
+    rw [show (0 : ℕ) + 1 = 1 from rfl, e]
+    interval_cases k <;> simp [T]
+  | succ m ih =>
+    intro k hk
+    rw [T_succ]
+    by_cases h1 : m + 5 < k
+    · rw [if_pos h1]
+      exact (Rf_top (m + 1 + 1) k (by push_cast; omega)).symm
+    · rw [if_neg h1]
+      by_cases h2 : k = 0
+      · subst h2
+        rw [if_pos rfl]
+        exact_mod_cast (Rf_zero (m + 1 + 1)).symm
+      · rw [if_neg h2]
+        by_cases h3 : k = 1
+        · subst h3
+          rw [if_pos rfl]
+          have := Rf_one (m + 1 + 1)
+          push_cast at this ⊢
+          linarith
+        · rw [if_neg h3]
+          by_cases h4 : k = m + 5
+          · subst h4
+            rw [if_pos rfl]
+            have r := Rf_succ (m + 1) ((m + 5 : ℕ) : ℤ)
+            have z := Rf_top (m + 1) ((m + 5 : ℕ) : ℤ) (by push_cast; ring)
+            have i3 := ih (m + 3) (by omega)
+            have i4 := ih (m + 4) (by omega)
+            rw [show (((m + 5 : ℕ) : ℤ) - 1) = ((m + 4 : ℕ) : ℤ) by push_cast; ring,
+              show (((m + 5 : ℕ) : ℤ) - 2) = ((m + 3 : ℕ) : ℤ) by push_cast; ring] at r
+            rw [Nat.cast_add, i3, i4, r, z]
+            ring
+          · rw [if_neg h4]
+            have r := Rf_succ (m + 1) (k : ℤ)
+            have i0 := ih k (by omega)
+            have i1 := ih (k - 1) (by omega)
+            have i2 := ih (k - 2) (by omega)
+            rw [show ((k : ℤ) - 1) = ((k - 1 : ℕ) : ℤ) by push_cast [Nat.cast_sub (by omega : 1 ≤ k)]; ring,
+              show ((k : ℤ) - 2) = ((k - 2 : ℕ) : ℤ) by push_cast [Nat.cast_sub (by omega : 2 ≤ k)]; ring] at r
+            push_cast [i0, i1, i2]
+            linarith
+
+lemma a_eq' (m : ℕ) (j0 j1 j2 j3 : ℤ) (hm : 1 ≤ m) (hs : 1 ≤ m + 1) (h0 : j0 = (m : ℤ) + 1 - 1)
+    (h1 : j1 = (m : ℤ) - 1 - 1) (h2 : j2 = (m : ℤ) + 7 + 1) (h3 : j3 = (m : ℤ) + 5 + 1) :
+    ((a (m + 1) : ℕ) : ℤ) = cz m j0 + cz m j1 - cz m j2 - cz m j3 := by
+  subst h0 h1 h2 h3
+  obtain ⟨L, rfl⟩ : ∃ L, m = L + 1 := ⟨m - 1, by omega⟩
+  have h := T_eq L (L + 2 - 1) (by omega)
+  have e : a (L + 1 + 1) = T (L + 2) (L + 2 - 1) := rfl
+  rw [e, h]
+  unfold Rf
+  rw [Nat.cast_sub (by omega : 1 ≤ L + 2)]
   push_cast
-  ring
+  ring_nf
 
-lemma θθR : θ (5 * X ^ 5) = (25 * X ^ 5) := by
-  simp only [θ_add, θ_sub, θ_mul, θ_X_pow, θ_X, θ_ofNat, θ_one, θ_neg]
-  push_cast
-  ring
-
-lemma θθP : θ (5 * X - 16 * X ^ 2 + 12 * X ^ 3 - 6 * X ^ 6) = (5 * X - 32 * X ^ 2 + 36 * X ^ 3 - 36 * X ^ 6) := by
-  simp only [θ_add, θ_sub, θ_mul, θ_X_pow, θ_X, θ_ofNat, θ_one, θ_neg]
-  push_cast
-  ring
-
-lemma θθQ : θ (-6 * X + 24 * X ^ 2 - 24 * X ^ 3 - 4 * X ^ 4 + 10 * X ^ 5) = (-6 * X + 48 * X ^ 2 - 72 * X ^ 3 - 16 * X ^ 4 + 50 * X ^ 5) := by
-  simp only [θ_add, θ_sub, θ_mul, θ_X_pow, θ_X, θ_ofNat, θ_one, θ_neg]
-  push_cast
-  ring
-
-set_option maxHeartbeats 1600000 in
-/-- The recurrence as a differential equation: L G = B. -/
-lemma ode : pl [-31, 164, -182, -164, 213] * θ (θ (G)) + pl [-130, 641, -499, -925, 753] * θ (G) + pl [609, -1638, 621, -780, 540] * G = pl [0, 0, 225, 60, 1869, -1506] := by
-  have e1 : (X ^ 5) * G = (-1 + 5 * X - 8 * X ^ 2 + 4 * X ^ 3 - X ^ 6) + (1 - 6 * X + 12 * X ^ 2 - 8 * X ^ 3 - X ^ 4 + 2 * X ^ 5) * M := hG
-  have e2 : (5 * X ^ 5) * G + (X ^ 5) * θ (G) =
-      (5 * X - 16 * X ^ 2 + 12 * X ^ 3 - 6 * X ^ 6) + (-6 * X + 24 * X ^ 2 - 24 * X ^ 3 - 4 * X ^ 4 + 10 * X ^ 5) * M + (1 - 6 * X + 12 * X ^ 2 - 8 * X ^ 3 - X ^ 4 + 2 * X ^ 5) * θ M := by
-    have h := congrArg θ e1
-    rw [θ_mul (X ^ 5) (G), θ_add (-1 + 5 * X - 8 * X ^ 2 + 4 * X ^ 3 - X ^ 6) ((1 - 6 * X + 12 * X ^ 2 - 8 * X ^ 3 - X ^ 4 + 2 * X ^ 5) * M), θ_mul (1 - 6 * X + 12 * X ^ 2 - 8 * X ^ 3 - X ^ 4 + 2 * X ^ 5) M, θR, θP, θQ] at h
-    linear_combination h
-  have e4 := θM
-  have e3 : (25 * X ^ 5) * G + 2 * ((5 * X ^ 5) * θ (G)) + (X ^ 5) * θ (θ (G)) =
-      (5 * X - 32 * X ^ 2 + 36 * X ^ 3 - 36 * X ^ 6) + (-6 * X + 48 * X ^ 2 - 72 * X ^ 3 - 16 * X ^ 4 + 50 * X ^ 5) * M + 2 * ((-6 * X + 24 * X ^ 2 - 24 * X ^ 3 - 4 * X ^ 4 + 10 * X ^ 5) * θ M) + (1 - 6 * X + 12 * X ^ 2 - 8 * X ^ 3 - X ^ 4 + 2 * X ^ 5) * θ (θ M) := by
-    have h := congrArg θ e2
-    rw [θ_add ((5 * X ^ 5) * G) ((X ^ 5) * θ (G)), θ_mul (5 * X ^ 5) (G),
-      θ_mul (X ^ 5) (θ (G)), θ_add ((5 * X - 16 * X ^ 2 + 12 * X ^ 3 - 6 * X ^ 6) + (-6 * X + 24 * X ^ 2 - 24 * X ^ 3 - 4 * X ^ 4 + 10 * X ^ 5) * M) ((1 - 6 * X + 12 * X ^ 2 - 8 * X ^ 3 - X ^ 4 + 2 * X ^ 5) * θ M),
-      θ_add (5 * X - 16 * X ^ 2 + 12 * X ^ 3 - 6 * X ^ 6) ((-6 * X + 24 * X ^ 2 - 24 * X ^ 3 - 4 * X ^ 4 + 10 * X ^ 5) * M), θ_mul (-6 * X + 24 * X ^ 2 - 24 * X ^ 3 - 4 * X ^ 4 + 10 * X ^ 5) M, θ_mul (1 - 6 * X + 12 * X ^ 2 - 8 * X ^ 3 - X ^ 4 + 2 * X ^ 5) (θ M),
-      θθR, θθP, θθQ, θR, θQ] at h
-    linear_combination h
-  have e5 : (-2 * X - 6 * X ^ 2) * θ M + (1 - 2 * X - 3 * X ^ 2) * θ (θ M) = (3 * X + 6 * X ^ 2) * M + (-2 + 3 * X + 3 * X ^ 2) * θ M := by
-    have h := congrArg θ e4
-    rw [θ_mul (1 - 2 * X - 3 * X ^ 2) (θ M), θ_add ((3 * X ^ 2 + 3 * X - 2) * M) 2, θ_mul (3 * X ^ 2 + 3 * X - 2) M, θ_ofNat, θΔ, θK] at h
-    linear_combination h
-  have hK : ((X ^ 15 * (1 - 4 * X - 2 * X ^ 2 + 12 * X ^ 3 + 9 * X ^ 4)) : ℚ⟦X⟧) ≠ 0 :=
-    mul_ne_zero (pow_ne_zero _ X_ne_zero) (ne_zero_of_constantCoeff (by simp))
-  have h : (X ^ 15 * (1 - 4 * X - 2 * X ^ 2 + 12 * X ^ 3 + 9 * X ^ 4)) * ((-31 + 164 * X - 182 * X ^ 2 - 164 * X ^ 3 + 213 * X ^ 4) * θ (θ (G)) + (-130 + 641 * X - 499 * X ^ 2 - 925 * X ^ 3 + 753 * X ^ 4) * θ (G) + (609 - 1638 * X + 621 * X ^ 2 - 780 * X ^ 3 + 540 * X ^ 4) * G) = (X ^ 15 * (1 - 4 * X - 2 * X ^ 2 + 12 * X ^ 3 + 9 * X ^ 4)) * (225 * X ^ 2 + 60 * X ^ 3 + 1869 * X ^ 4 - 1506 * X ^ 5) := by
-    linear_combination (484 * X ^ 10 - 2679 * X ^ 11 + 570 * X ^ 12 + 12775 * X ^ 13 + 1428 * X ^ 14 - 31785 * X ^ 15 - 20166 * X ^ 16 + 22905 * X ^ 17 + 18900 * X ^ 18) * e1 + (180 * X ^ 10 - 1719 * X ^ 11 + 4957 * X ^ 12 - 411 * X ^ 13 - 17247 * X ^ 14 + 10939 * X ^ 15 + 23223 * X ^ 16 - 10089 * X ^ 17 - 12393 * X ^ 18) * e2 + (-31 * X ^ 10 + 288 * X ^ 11 - 776 * X ^ 12 - 136 * X ^ 13 + 2922 * X ^ 14 - 1232 * X ^ 15 - 4032 * X ^ 16 + 1080 * X ^ 17 + 1917 * X ^ 18) * e3 + (242 * X ^ 10 - 2922 * X ^ 11 + 13440 * X ^ 12 - 26840 * X ^ 13 + 10152 * X ^ 14 + 45072 * X ^ 15 - 60812 * X ^ 16 + 1380 * X ^ 17 + 36198 * X ^ 18 - 16006 * X ^ 19 + 780 * X ^ 20 - 684 * X ^ 21) * e4 + (-31 * X ^ 10 + 412 * X ^ 11 - 2145 * X ^ 12 + 5170 * X ^ 13 - 3942 * X ^ 14 - 6912 * X ^ 15 + 15214 * X ^ 16 - 4612 * X ^ 17 - 9867 * X ^ 18 + 7220 * X ^ 19 + 771 * X ^ 20 - 1278 * X ^ 21) * e5
-  have ha2 : pl [-31, 164, -182, -164, 213] = (-31 + 164 * X - 182 * X ^ 2 - 164 * X ^ 3 + 213 * X ^ 4) := by
-    simp only [pl, sum_range_succ, range_zero, sum_empty, List.length_cons, List.length_nil,
-      List.getD_cons_zero, List.getD_cons_succ, map_neg, map_ofNat C, map_one, map_zero]
-    ring
-  have ha1 : pl [-130, 641, -499, -925, 753] = (-130 + 641 * X - 499 * X ^ 2 - 925 * X ^ 3 + 753 * X ^ 4) := by
-    simp only [pl, sum_range_succ, range_zero, sum_empty, List.length_cons, List.length_nil,
-      List.getD_cons_zero, List.getD_cons_succ, map_neg, map_ofNat C, map_one, map_zero]
-    ring
-  have ha0 : pl [609, -1638, 621, -780, 540] = (609 - 1638 * X + 621 * X ^ 2 - 780 * X ^ 3 + 540 * X ^ 4) := by
-    simp only [pl, sum_range_succ, range_zero, sum_empty, List.length_cons, List.length_nil,
-      List.getD_cons_zero, List.getD_cons_succ, map_neg, map_ofNat C, map_one, map_zero]
-    ring
-  have hB : pl [0, 0, 225, 60, 1869, -1506] = (225 * X ^ 2 + 60 * X ^ 3 + 1869 * X ^ 4 - 1506 * X ^ 5) := by
-    simp only [pl, sum_range_succ, range_zero, sum_empty, List.length_cons, List.length_nil,
-      List.getD_cons_zero, List.getD_cons_succ, map_neg, map_ofNat C, map_one, map_zero]
-    ring
-  rw [ha2, ha1, ha0, hB]
-  exact mul_left_cancel₀ hK h
-
-lemma u_a (m : ℕ) (h2 : 2 ≤ m) (hk : 1 ≤ m) : u (m - 2) 3 = a m := by
-  rw [u, if_pos (by omega), a, show m - 2 + 2 = m by omega, show m - 2 + 4 - 3 = m - 1 by omega]
-
-/-- Mathar's recurrence. -/
-theorem recur : ∀ n : ℕ, 6 ≤ n →
-    -((n : ℤ) + 7) * (31 * (n : ℤ) - 87) * (a n : ℤ) + (164 * (n : ℤ) ^ 2 + 313 * (n : ℤ) - 2115) * (a (n - 1) : ℤ) + (-182 * (n : ℤ) ^ 2 + 229 * (n : ℤ) + 891) * (a (n - 2) : ℤ) + (-164 * (n : ℤ) ^ 2 + 59 * (n : ℤ) + 519) * (a (n - 3) : ℤ) + 3 * (71 * (n : ℤ) - 104) * ((n : ℤ) - 3) * (a (n - 4) : ℤ) = 0 := by
+set_option maxHeartbeats 12800000 in
+set_option maxRecDepth 8000 in
+lemma part0 : ∀ n : ℕ, 6 ≤ n →
+      -((n : ℤ) + 7) * (31 * (n : ℤ) - 87) * (a n : ℤ) + (164 * (n : ℤ) ^ 2 + 313 * (n : ℤ) - 2115) * (a (n - 1) : ℤ) + (-182 * (n : ℤ) ^ 2 + 229 * (n : ℤ) + 891) * (a (n - 2) : ℤ) + (-164 * (n : ℤ) ^ 2 + 59 * (n : ℤ) + 519) * (a (n - 3) : ℤ) + 3 * (71 * (n : ℤ) - 104) * ((n : ℤ) - 3) * (a (n - 4) : ℤ) = 0 := by
   intro n hn
-  have h := congrArg (coeff n) ode
-  rw [map_add, map_add, coeff_pl_mul _ _ _ (by norm_num; omega), coeff_pl_mul _ _ _ (by norm_num; omega), coeff_pl_mul _ _ _ (by norm_num; omega), coeff_pl_big _ _ (by norm_num; omega)] at h
-  simp only [coeff_θ, G, coeff_mk, sum_range_succ, sum_range_zero, zero_add, List.getD_cons_zero,
-    List.getD_cons_succ, List.length_cons, List.length_nil, Nat.sub_zero] at h
-  rw [if_pos (show 2 ≤ n by omega), if_pos (show 2 ≤ n - 1 by omega), if_pos (show 2 ≤ n - 2 by omega), if_pos (show 2 ≤ n - 3 by omega), if_pos (show 2 ≤ n - 4 by omega)] at h
-  have c1 : ((n - 1 : ℕ) : ℚ) = (n : ℚ) - 1 := by
-    rw [Nat.cast_sub (by omega)]
-    norm_num
-  have c2 : ((n - 2 : ℕ) : ℚ) = (n : ℚ) - 2 := by
-    rw [Nat.cast_sub (by omega)]
-    norm_num
-  have c3 : ((n - 3 : ℕ) : ℚ) = (n : ℚ) - 3 := by
-    rw [Nat.cast_sub (by omega)]
-    norm_num
-  have c4 : ((n - 4 : ℕ) : ℚ) = (n : ℚ) - 4 := by
-    rw [Nat.cast_sub (by omega)]
-    norm_num
-  have u0 : (u (n - 2) 3 : ℚ) = (a (n) : ℚ) := by rw [u_a _ (by omega) (by omega)]
-  have u1 : (u (n - 1 - 2) 3 : ℚ) = (a (n - 1) : ℚ) := by rw [u_a _ (by omega) (by omega)]
-  have u2 : (u (n - 2 - 2) 3 : ℚ) = (a (n - 2) : ℚ) := by rw [u_a _ (by omega) (by omega)]
-  have u3 : (u (n - 3 - 2) 3 : ℚ) = (a (n - 3) : ℚ) := by rw [u_a _ (by omega) (by omega)]
-  have u4 : (u (n - 4 - 2) 3 : ℚ) = (a (n - 4) : ℚ) := by rw [u_a _ (by omega) (by omega)]
-  rw [u0, u1, u2, u3, u4, c1, c2, c3, c4] at h
-  have goal : -((n : ℚ) + 7) * (31 * (n : ℚ) - 87) * (a n : ℚ) + (164 * (n : ℚ) ^ 2 + 313 * (n : ℚ) - 2115) * (a (n - 1) : ℚ) + (-182 * (n : ℚ) ^ 2 + 229 * (n : ℚ) + 891) * (a (n - 2) : ℚ) + (-164 * (n : ℚ) ^ 2 + 59 * (n : ℚ) + 519) * (a (n - 3) : ℚ) + 3 * (71 * (n : ℚ) - 104) * ((n : ℚ) - 3) * (a (n - 4) : ℚ) = 0 := by
-    linear_combination h
-  exact_mod_cast goal
+  obtain ⟨M, rfl⟩ : ∃ M, n = M + 6 := ⟨n - 6, by omega⟩
+  have t1 : M + 6 - 1 = M + 5 := by omega
+  have t2 : M + 6 - 2 = M + 4 := by omega
+  have t3 : M + 6 - 3 = M + 3 := by omega
+  have t4 : M + 6 - 4 = M + 2 := by omega
+  simp only [t1, t2, t3, t4]
+  have a0 : ((a (M + 6) : ℕ) : ℤ) = cz (M + 5) ((M : ℤ) + 5) + cz (M + 5) ((M : ℤ) + 3) - cz (M + 5) ((M : ℤ) + 13) - cz (M + 5) ((M : ℤ) + 11) :=
+    a_eq' (M + 5) _ _ _ _ (by omega) (by omega) (by push_cast; ring) (by push_cast; ring) (by push_cast; ring) (by push_cast; ring)
+  have a1 : ((a (M + 5) : ℕ) : ℤ) = cz (M + 4) ((M : ℤ) + 4) + cz (M + 4) ((M : ℤ) + 2) - cz (M + 4) ((M : ℤ) + 12) - cz (M + 4) ((M : ℤ) + 10) :=
+    a_eq' (M + 4) _ _ _ _ (by omega) (by omega) (by push_cast; ring) (by push_cast; ring) (by push_cast; ring) (by push_cast; ring)
+  have a2 : ((a (M + 4) : ℕ) : ℤ) = cz (M + 3) ((M : ℤ) + 3) + cz (M + 3) ((M : ℤ) + 1) - cz (M + 3) ((M : ℤ) + 11) - cz (M + 3) ((M : ℤ) + 9) :=
+    a_eq' (M + 3) _ _ _ _ (by omega) (by omega) (by push_cast; ring) (by push_cast; ring) (by push_cast; ring) (by push_cast; ring)
+  have a3 : ((a (M + 3) : ℕ) : ℤ) = cz (M + 2) ((M : ℤ) + 2) + cz (M + 2) (M : ℤ) - cz (M + 2) ((M : ℤ) + 10) - cz (M + 2) ((M : ℤ) + 8) :=
+    a_eq' (M + 2) _ _ _ _ (by omega) (by omega) (by push_cast; ring) (by push_cast; ring) (by push_cast; ring) (by push_cast; ring)
+  have a4 : ((a (M + 2) : ℕ) : ℤ) = cz (M + 1) ((M : ℤ) + 1) + cz (M + 1) ((M : ℤ) - 1) - cz (M + 1) ((M : ℤ) + 9) - cz (M + 1) ((M : ℤ) + 7) :=
+    a_eq' (M + 1) _ _ _ _ (by omega) (by omega) (by push_cast; ring) (by push_cast; ring) (by push_cast; ring) (by push_cast; ring)
+  rw [a0, a1, a2, a3, a4]
+  have i0 := zB' (M + 4) (M + 5) ((M : ℤ) + 2) ((M : ℤ) + 1) (M : ℤ) (by omega) (by ring) (by ring)
+  have i1 := zB' (M + 4) (M + 5) ((M : ℤ) + 3) ((M : ℤ) + 2) ((M : ℤ) + 1) (by omega) (by ring) (by ring)
+  have i2 := zB' (M + 4) (M + 5) ((M : ℤ) + 4) ((M : ℤ) + 3) ((M : ℤ) + 2) (by omega) (by ring) (by ring)
+  have i3 := zA' (M + 5) ((M : ℤ) + 5) ((M : ℤ) + 4) ((M : ℤ) + 3) ((M : ℤ) + 2) (by push_cast; ring) (by ring) (by ring)
+  have i4 := zB' (M + 4) (M + 5) ((M : ℤ) + 5) ((M : ℤ) + 4) ((M : ℤ) + 3) (by omega) (by ring) (by ring)
+  have i5 := zA' (M + 5) ((M : ℤ) + 5) ((M : ℤ) + 5) ((M : ℤ) + 4) ((M : ℤ) + 3) (by push_cast; ring) (by ring) (by ring)
+  have i6 := zB' (M + 4) (M + 5) ((M : ℤ) + 6) ((M : ℤ) + 5) ((M : ℤ) + 4) (by omega) (by ring) (by ring)
+  have i7 := zA' (M + 5) ((M : ℤ) + 5) ((M : ℤ) + 6) ((M : ℤ) + 5) ((M : ℤ) + 4) (by push_cast; ring) (by ring) (by ring)
+  have i8 := zB' (M + 4) (M + 5) ((M : ℤ) + 7) ((M : ℤ) + 6) ((M : ℤ) + 5) (by omega) (by ring) (by ring)
+  have i9 := zA' (M + 5) ((M : ℤ) + 5) ((M : ℤ) + 7) ((M : ℤ) + 6) ((M : ℤ) + 5) (by push_cast; ring) (by ring) (by ring)
+  have i10 := zB' (M + 4) (M + 5) ((M : ℤ) + 8) ((M : ℤ) + 7) ((M : ℤ) + 6) (by omega) (by ring) (by ring)
+  have i11 := zA' (M + 5) ((M : ℤ) + 5) ((M : ℤ) + 8) ((M : ℤ) + 7) ((M : ℤ) + 6) (by push_cast; ring) (by ring) (by ring)
+  have i12 := zB' (M + 4) (M + 5) ((M : ℤ) + 9) ((M : ℤ) + 8) ((M : ℤ) + 7) (by omega) (by ring) (by ring)
+  have i13 := zA' (M + 5) ((M : ℤ) + 5) ((M : ℤ) + 9) ((M : ℤ) + 8) ((M : ℤ) + 7) (by push_cast; ring) (by ring) (by ring)
+  have i14 := zB' (M + 4) (M + 5) ((M : ℤ) + 10) ((M : ℤ) + 9) ((M : ℤ) + 8) (by omega) (by ring) (by ring)
+  have i15 := zA' (M + 5) ((M : ℤ) + 5) ((M : ℤ) + 10) ((M : ℤ) + 9) ((M : ℤ) + 8) (by push_cast; ring) (by ring) (by ring)
+  have i16 := zB' (M + 4) (M + 5) ((M : ℤ) + 11) ((M : ℤ) + 10) ((M : ℤ) + 9) (by omega) (by ring) (by ring)
+  have i17 := zA' (M + 5) ((M : ℤ) + 5) ((M : ℤ) + 11) ((M : ℤ) + 10) ((M : ℤ) + 9) (by push_cast; ring) (by ring) (by ring)
+  have i18 := zB' (M + 4) (M + 5) ((M : ℤ) + 12) ((M : ℤ) + 11) ((M : ℤ) + 10) (by omega) (by ring) (by ring)
+  have i19 := zA' (M + 5) ((M : ℤ) + 5) ((M : ℤ) + 12) ((M : ℤ) + 11) ((M : ℤ) + 10) (by push_cast; ring) (by ring) (by ring)
+  have i20 := zA' (M + 5) ((M : ℤ) + 5) ((M : ℤ) + 13) ((M : ℤ) + 12) ((M : ℤ) + 11) (by push_cast; ring) (by ring) (by ring)
+  have i21 := zB' (M + 3) (M + 4) ((M : ℤ) + 1) (M : ℤ) ((M : ℤ) - 1) (by omega) (by ring) (by ring)
+  have i22 := zB' (M + 3) (M + 4) ((M : ℤ) + 2) ((M : ℤ) + 1) (M : ℤ) (by omega) (by ring) (by ring)
+  have i23 := zA' (M + 4) ((M : ℤ) + 4) ((M : ℤ) + 2) ((M : ℤ) + 1) (M : ℤ) (by push_cast; ring) (by ring) (by ring)
+  have i24 := zB' (M + 3) (M + 4) ((M : ℤ) + 3) ((M : ℤ) + 2) ((M : ℤ) + 1) (by omega) (by ring) (by ring)
+  have i25 := zA' (M + 4) ((M : ℤ) + 4) ((M : ℤ) + 3) ((M : ℤ) + 2) ((M : ℤ) + 1) (by push_cast; ring) (by ring) (by ring)
+  have i26 := zB' (M + 3) (M + 4) ((M : ℤ) + 4) ((M : ℤ) + 3) ((M : ℤ) + 2) (by omega) (by ring) (by ring)
+  have i27 := zB' (M + 3) (M + 4) ((M : ℤ) + 5) ((M : ℤ) + 4) ((M : ℤ) + 3) (by omega) (by ring) (by ring)
+  have i28 := zB' (M + 3) (M + 4) ((M : ℤ) + 6) ((M : ℤ) + 5) ((M : ℤ) + 4) (by omega) (by ring) (by ring)
+  have i29 := zB' (M + 3) (M + 4) ((M : ℤ) + 7) ((M : ℤ) + 6) ((M : ℤ) + 5) (by omega) (by ring) (by ring)
+  have i30 := zB' (M + 3) (M + 4) ((M : ℤ) + 8) ((M : ℤ) + 7) ((M : ℤ) + 6) (by omega) (by ring) (by ring)
+  have i31 := zB' (M + 3) (M + 4) ((M : ℤ) + 9) ((M : ℤ) + 8) ((M : ℤ) + 7) (by omega) (by ring) (by ring)
+  have i32 := zB' (M + 3) (M + 4) ((M : ℤ) + 10) ((M : ℤ) + 9) ((M : ℤ) + 8) (by omega) (by ring) (by ring)
+  have i33 := zB' (M + 3) (M + 4) ((M : ℤ) + 11) ((M : ℤ) + 10) ((M : ℤ) + 9) (by omega) (by ring) (by ring)
+  have i34 := zB' (M + 2) (M + 3) (M : ℤ) ((M : ℤ) - 1) ((M : ℤ) - 2) (by omega) (by ring) (by ring)
+  have i35 := zB' (M + 2) (M + 3) ((M : ℤ) + 1) (M : ℤ) ((M : ℤ) - 1) (by omega) (by ring) (by ring)
+  have i36 := zA' (M + 3) ((M : ℤ) + 3) ((M : ℤ) + 1) (M : ℤ) ((M : ℤ) - 1) (by push_cast; ring) (by ring) (by ring)
+  have i37 := zB' (M + 2) (M + 3) ((M : ℤ) + 2) ((M : ℤ) + 1) (M : ℤ) (by omega) (by ring) (by ring)
+  have i38 := zA' (M + 3) ((M : ℤ) + 3) ((M : ℤ) + 2) ((M : ℤ) + 1) (M : ℤ) (by push_cast; ring) (by ring) (by ring)
+  have i39 := zB' (M + 2) (M + 3) ((M : ℤ) + 3) ((M : ℤ) + 2) ((M : ℤ) + 1) (by omega) (by ring) (by ring)
+  have i40 := zB' (M + 2) (M + 3) ((M : ℤ) + 4) ((M : ℤ) + 3) ((M : ℤ) + 2) (by omega) (by ring) (by ring)
+  have i41 := zB' (M + 2) (M + 3) ((M : ℤ) + 5) ((M : ℤ) + 4) ((M : ℤ) + 3) (by omega) (by ring) (by ring)
+  have i42 := zB' (M + 2) (M + 3) ((M : ℤ) + 6) ((M : ℤ) + 5) ((M : ℤ) + 4) (by omega) (by ring) (by ring)
+  have i43 := zB' (M + 2) (M + 3) ((M : ℤ) + 7) ((M : ℤ) + 6) ((M : ℤ) + 5) (by omega) (by ring) (by ring)
+  have i44 := zB' (M + 2) (M + 3) ((M : ℤ) + 8) ((M : ℤ) + 7) ((M : ℤ) + 6) (by omega) (by ring) (by ring)
+  have i45 := zB' (M + 2) (M + 3) ((M : ℤ) + 9) ((M : ℤ) + 8) ((M : ℤ) + 7) (by omega) (by ring) (by ring)
+  have i46 := zB' (M + 2) (M + 3) ((M : ℤ) + 10) ((M : ℤ) + 9) ((M : ℤ) + 8) (by omega) (by ring) (by ring)
+  have i47 := zB' (M + 1) (M + 2) ((M : ℤ) - 1) ((M : ℤ) - 2) ((M : ℤ) - 3) (by omega) (by ring) (by ring)
+  have i48 := zB' (M + 1) (M + 2) (M : ℤ) ((M : ℤ) - 1) ((M : ℤ) - 2) (by omega) (by ring) (by ring)
+  have i49 := zA' (M + 2) ((M : ℤ) + 2) (M : ℤ) ((M : ℤ) - 1) ((M : ℤ) - 2) (by push_cast; ring) (by ring) (by ring)
+  have i50 := zA' (M + 2) ((M : ℤ) + 2) ((M : ℤ) + 1) (M : ℤ) ((M : ℤ) - 1) (by push_cast; ring) (by ring) (by ring)
+  have i51 := zB' (M + 1) (M + 2) ((M : ℤ) + 2) ((M : ℤ) + 1) (M : ℤ) (by omega) (by ring) (by ring)
+  have i52 := zB' (M + 1) (M + 2) ((M : ℤ) + 4) ((M : ℤ) + 3) ((M : ℤ) + 2) (by omega) (by ring) (by ring)
+  have i53 := zB' (M + 1) (M + 2) ((M : ℤ) + 5) ((M : ℤ) + 4) ((M : ℤ) + 3) (by omega) (by ring) (by ring)
+  have i54 := zB' (M + 1) (M + 2) ((M : ℤ) + 7) ((M : ℤ) + 6) ((M : ℤ) + 5) (by omega) (by ring) (by ring)
+  have i55 := zB' (M + 1) (M + 2) ((M : ℤ) + 8) ((M : ℤ) + 7) ((M : ℤ) + 6) (by omega) (by ring) (by ring)
+  have i56 := zB' (M + 1) (M + 2) ((M : ℤ) + 9) ((M : ℤ) + 8) ((M : ℤ) + 7) (by omega) (by ring) (by ring)
+  have i57 := zA' (M + 1) ((M : ℤ) + 1) ((M : ℤ) - 1) ((M : ℤ) - 2) ((M : ℤ) - 3) (by push_cast; ring) (by ring) (by ring)
+  push_cast
+  have hden : (5040 + 8028 * (M : ℤ) + 5104 * (M : ℤ) ^ 2 + 1665 * (M : ℤ) ^ 3 + 295 * (M : ℤ) ^ 4 + 27 * (M : ℤ) ^ 5 + (M : ℤ) ^ 6 : ℤ) ≠ 0 := by positivity
+  refine (mul_eq_zero.mp (?_ : (5040 + 8028 * (M : ℤ) + 5104 * (M : ℤ) ^ 2 + 1665 * (M : ℤ) ^ 3 + 295 * (M : ℤ) ^ 4 + 27 * (M : ℤ) ^ 5 + (M : ℤ) ^ 6 : ℤ) * _ = 0)).resolve_left hden
+  linear_combination (-852816384 - 1678025664 * (M : ℤ) - 1397604912 * (M : ℤ) ^ 2 - 645180496 * (M : ℤ) ^ 3 - 180916676 * (M : ℤ) ^ 4 - 31610440 * (M : ℤ) ^ 5 - 3366032 * (M : ℤ) ^ 6 - 200008 * (M : ℤ) ^ 7 - 5084 * (M : ℤ) ^ 8) * i0 + (87529680 + 180780516 * (M : ℤ) + 161484216 * (M : ℤ) ^ 2 + 81845035 * (M : ℤ) ^ 3 + 25773995 * (M : ℤ) ^ 4 + 5157442 * (M : ℤ) ^ 5 + 638702 * (M : ℤ) ^ 6 + 44623 * (M : ℤ) ^ 7 + 1343 * (M : ℤ) ^ 8) * i1 + (589105440 + 1229642568 * (M : ℤ) + 1094949336 * (M : ℤ) ^ 2 + 544378838 * (M : ℤ) ^ 3 + 165538076 * (M : ℤ) ^ 4 + 31567112 * (M : ℤ) ^ 5 + 3690404 * (M : ℤ) ^ 6 + 242042 * (M : ℤ) ^ 7 + 6824 * (M : ℤ) ^ 8) * i2 + (-106602048 - 196427952 * (M : ℤ) - 150147120 * (M : ℤ) ^ 2 - 61879172 * (M : ℤ) ^ 3 - 14879688 * (M : ℤ) ^ 4 - 2091344 * (M : ℤ) ^ 5 - 159336 * (M : ℤ) ^ 6 - 5084 * (M : ℤ) ^ 7) * i3 + (-417327120 - 845023284 * (M : ℤ) - 728451192 * (M : ℤ) ^ 2 - 350164759 * (M : ℤ) ^ 3 - 102884047 * (M : ℤ) ^ 4 - 18953326 * (M : ℤ) ^ 5 - 2140978 * (M : ℤ) ^ 6 - 135751 * (M : ℤ) ^ 7 - 3703 * (M : ℤ) ^ 8) * i4 + (43888608 + 77515704 * (M : ℤ) + 56431128 * (M : ℤ) ^ 2 + 22018026 * (M : ℤ) ^ 3 + 4984152 * (M : ℤ) ^ 4 + 655776 * (M : ℤ) ^ 5 + 46512 * (M : ℤ) ^ 6 + 1374 * (M : ℤ) ^ 7) * i5 + (7287840 - 2432952 * (M : ℤ) - 17989464 * (M : ℤ) ^ 2 - 16596842 * (M : ℤ) ^ 3 - 7254104 * (M : ℤ) ^ 4 - 1775168 * (M : ℤ) ^ 5 - 249596 * (M : ℤ) ^ 6 - 18878 * (M : ℤ) ^ 7 - 596 * (M : ℤ) ^ 8) * i6 + (19801440 + 40001928 * (M : ℤ) + 33583308 * (M : ℤ) ^ 2 + 15185616 * (M : ℤ) ^ 3 + 3995064 * (M : ℤ) ^ 4 + 611868 * (M : ℤ) ^ 5 + 50556 * (M : ℤ) ^ 6 + 1740 * (M : ℤ) ^ 7) * i7 + (220978800 + 459289260 * (M : ℤ) + 406620600 * (M : ℤ) ^ 2 + 200652305 * (M : ℤ) ^ 3 + 60453085 * (M : ℤ) ^ 4 + 11402090 * (M : ℤ) ^ 5 + 1316350 * (M : ℤ) ^ 6 + 85145 * (M : ℤ) ^ 7 + 2365 * (M : ℤ) ^ 8) * i8 + (-38279520 - 72482904 * (M : ℤ) - 57108360 * (M : ℤ) ^ 2 - 24316242 * (M : ℤ) ^ 3 - 6051060 * (M : ℤ) ^ 4 - 880956 * (M : ℤ) ^ 5 - 69540 * (M : ℤ) ^ 6 - 2298 * (M : ℤ) ^ 7) * i9 + (-188410320 - 382449204 * (M : ℤ) - 330383148 * (M : ℤ) ^ 2 - 159049559 * (M : ℤ) ^ 3 - 46762978 * (M : ℤ) ^ 4 - 8612636 * (M : ℤ) ^ 5 - 971722 * (M : ℤ) ^ 6 - 61481 * (M : ℤ) ^ 7 - 1672 * (M : ℤ) ^ 8) * i10 + (21954240 + 40735728 * (M : ℤ) + 31417056 * (M : ℤ) ^ 2 + 13091716 * (M : ℤ) ^ 3 + 3189780 * (M : ℤ) ^ 4 + 455092 * (M : ℤ) ^ 5 + 35244 * (M : ℤ) ^ 6 + 1144 * (M : ℤ) ^ 7) * i11 + (47461680 + 92846556 * (M : ℤ) + 77254824 * (M : ℤ) ^ 2 + 35882741 * (M : ℤ) ^ 3 + 10216109 * (M : ℤ) ^ 4 + 1831514 * (M : ℤ) ^ 5 + 202406 * (M : ℤ) ^ 6 + 12629 * (M : ℤ) ^ 7 + 341 * (M : ℤ) ^ 8) * i12 + (-1023120 - 1292004 * (M : ℤ) - 498236 * (M : ℤ) ^ 2 + 3973 * (M : ℤ) ^ 3 + 51670 * (M : ℤ) ^ 4 + 14284 * (M : ℤ) ^ 5 + 1606 * (M : ℤ) ^ 6 + 67 * (M : ℤ) ^ 7) * i13 + (46418400 + 95519160 * (M : ℤ) + 83218296 * (M : ℤ) ^ 2 + 40112170 * (M : ℤ) ^ 3 + 11704336 * (M : ℤ) ^ 4 + 2117920 * (M : ℤ) ^ 5 + 232204 * (M : ℤ) ^ 6 + 14110 * (M : ℤ) ^ 7 + 364 * (M : ℤ) ^ 8) * i14 + (-7922880 - 15281136 * (M : ℤ) - 12262272 * (M : ℤ) ^ 2 - 5312292 * (M : ℤ) ^ 3 - 1342860 * (M : ℤ) ^ 4 - 198204 * (M : ℤ) ^ 5 - 15828 * (M : ℤ) ^ 6 - 528 * (M : ℤ) ^ 7) * i15 + (-50168160 - 101260152 * (M : ℤ) - 86555664 * (M : ℤ) ^ 2 - 40971642 * (M : ℤ) ^ 3 - 11755354 * (M : ℤ) ^ 4 - 2094468 * (M : ℤ) ^ 5 - 226396 * (M : ℤ) ^ 6 - 13578 * (M : ℤ) ^ 7 - 346 * (M : ℤ) ^ 8) * i16 + (6562080 + 12508776 * (M : ℤ) + 9920832 * (M : ℤ) ^ 2 + 4250262 * (M : ℤ) ^ 3 + 1063410 * (M : ℤ) ^ 4 + 155514 * (M : ℤ) ^ 5 + 12318 * (M : ℤ) ^ 6 + 408 * (M : ℤ) ^ 7) * i17 + (28561680 + 56990916 * (M : ℤ) + 48062796 * (M : ℤ) ^ 2 + 22394371 * (M : ℤ) ^ 3 + 6306686 * (M : ℤ) ^ 4 + 1098964 * (M : ℤ) ^ 5 + 115634 * (M : ℤ) ^ 6 + 6709 * (M : ℤ) ^ 7 + 164 * (M : ℤ) ^ 8) * i18 + (-2671200 - 5081400 * (M : ℤ) - 4021712 * (M : ℤ) ^ 2 - 1719506 * (M : ℤ) ^ 3 - 429410 * (M : ℤ) ^ 4 - 62690 * (M : ℤ) ^ 5 - 4958 * (M : ℤ) ^ 6 - 164 * (M : ℤ) ^ 7) * i19 + (498960 + 951012 * (M : ℤ) + 754164 * (M : ℤ) ^ 2 + 323059 * (M : ℤ) ^ 3 + 80820 * (M : ℤ) ^ 4 + 11818 * (M : ℤ) ^ 5 + 936 * (M : ℤ) ^ 6 + 31 * (M : ℤ) ^ 7) * i20 + (127396080 + 274384236 * (M : ℤ) + 248741704 * (M : ℤ) ^ 2 + 124122305 * (M : ℤ) ^ 3 + 37384193 * (M : ℤ) ^ 4 + 6979802 * (M : ℤ) ^ 5 + 791174 * (M : ℤ) ^ 6 + 49913 * (M : ℤ) ^ 7 + 1345 * (M : ℤ) ^ 8) * i21 + (-197144640 - 395639328 * (M : ℤ) - 339200500 * (M : ℤ) ^ 2 - 162894824 * (M : ℤ) ^ 3 - 48050363 * (M : ℤ) ^ 4 - 8930522 * (M : ℤ) ^ 5 - 1022420 * (M : ℤ) ^ 6 - 65966 * (M : ℤ) ^ 7 - 1837 * (M : ℤ) ^ 8) * i22 + (106602048 + 196427952 * (M : ℤ) + 150147120 * (M : ℤ) ^ 2 + 61879172 * (M : ℤ) ^ 3 + 14879688 * (M : ℤ) ^ 4 + 2091344 * (M : ℤ) ^ 5 + 159336 * (M : ℤ) ^ 6 + 5084 * (M : ℤ) ^ 7) * i23 + (13789440 + 11914848 * (M : ℤ) - 5178168 * (M : ℤ) ^ 2 - 10615352 * (M : ℤ) ^ 3 - 5687578 * (M : ℤ) ^ 4 - 1549988 * (M : ℤ) ^ 5 - 234592 * (M : ℤ) ^ 6 - 18788 * (M : ℤ) ^ 7 - 622 * (M : ℤ) ^ 8) * i24 + (81839520 + 157215144 * (M : ℤ) + 125315128 * (M : ℤ) ^ 2 + 53786446 * (M : ℤ) ^ 3 + 13443052 * (M : ℤ) ^ 4 + 1959388 * (M : ℤ) ^ 5 + 154444 * (M : ℤ) ^ 6 + 5086 * (M : ℤ) ^ 7) * i25 + (207627840 + 439177248 * (M : ℤ) + 396571476 * (M : ℤ) ^ 2 + 200011608 * (M : ℤ) ^ 3 + 61706611 * (M : ℤ) ^ 4 + 11937582 * (M : ℤ) ^ 5 + 1415464 * (M : ℤ) ^ 6 + 94122 * (M : ℤ) ^ 7 + 2689 * (M : ℤ) ^ 8) * i26 + (-189060480 - 388166976 * (M : ℤ) - 339820056 * (M : ℤ) ^ 2 - 166109296 * (M : ℤ) ^ 3 - 49685066 * (M : ℤ) ^ 4 - 9326404 * (M : ℤ) ^ 5 - 1074224 * (M : ℤ) ^ 6 - 69484 * (M : ℤ) ^ 7 - 1934 * (M : ℤ) ^ 8) * i27 + (39856320 + 74407104 * (M : ℤ) + 58247988 * (M : ℤ) ^ 2 + 25005904 * (M : ℤ) ^ 3 + 6436003 * (M : ℤ) ^ 4 + 1014286 * (M : ℤ) ^ 5 + 95032 * (M : ℤ) ^ 6 + 4786 * (M : ℤ) ^ 7 + 97 * (M : ℤ) ^ 8) * i28 + (80030160 + 169686612 * (M : ℤ) + 153492276 * (M : ℤ) ^ 2 + 77485487 * (M : ℤ) ^ 3 + 23906216 * (M : ℤ) ^ 4 + 4620968 * (M : ℤ) ^ 5 + 547034 * (M : ℤ) ^ 6 + 36293 * (M : ℤ) ^ 7 + 1034 * (M : ℤ) ^ 8) * i29 + (-94530240 - 194083488 * (M : ℤ) - 169910028 * (M : ℤ) ^ 2 - 83054648 * (M : ℤ) ^ 3 - 24842533 * (M : ℤ) ^ 4 - 4663202 * (M : ℤ) ^ 5 - 537112 * (M : ℤ) ^ 6 - 34742 * (M : ℤ) ^ 7 - 967 * (M : ℤ) ^ 8) * i30 + (43711920 + 87105564 * (M : ℤ) + 73917456 * (M : ℤ) ^ 2 + 35023269 * (M : ℤ) ^ 3 + 10165091 * (M : ℤ) ^ 4 + 1854966 * (M : ℤ) ^ 5 + 208214 * (M : ℤ) ^ 6 + 13161 * (M : ℤ) ^ 7 + 359 * (M : ℤ) ^ 8) * i31 + (-3749760 - 5740992 * (M : ℤ) - 3337368 * (M : ℤ) ^ 2 - 859472 * (M : ℤ) ^ 3 - 51018 * (M : ℤ) ^ 4 + 23452 * (M : ℤ) ^ 5 + 5808 * (M : ℤ) ^ 6 + 532 * (M : ℤ) ^ 7 + 18 * (M : ℤ) ^ 8) * i32 + (-21606480 - 44269236 * (M : ℤ) - 38492868 * (M : ℤ) ^ 2 - 18577271 * (M : ℤ) ^ 3 - 5448668 * (M : ℤ) ^ 4 - 995504 * (M : ℤ) ^ 5 - 110762 * (M : ℤ) ^ 6 - 6869 * (M : ℤ) ^ 7 - 182 * (M : ℤ) ^ 8) * i33 + (123742080 + 228865536 * (M : ℤ) + 180677064 * (M : ℤ) ^ 2 + 79818328 * (M : ℤ) ^ 3 + 21640490 * (M : ℤ) ^ 4 + 3694624 * (M : ℤ) ^ 5 + 388496 * (M : ℤ) ^ 6 + 23032 * (M : ℤ) ^ 7 + 590 * (M : ℤ) ^ 8) * i34 + (23330160 + 40709772 * (M : ℤ) + 30205488 * (M : ℤ) ^ 2 + 12437453 * (M : ℤ) ^ 3 + 3105061 * (M : ℤ) ^ 4 + 480398 * (M : ℤ) ^ 5 + 44842 * (M : ℤ) ^ 6 + 2297 * (M : ℤ) ^ 7 + 49 * (M : ℤ) ^ 8) * i35 + (-18199440 - 36597828 * (M : ℤ) - 30306268 * (M : ℤ) ^ 2 - 13402291 * (M : ℤ) ^ 3 - 3425986 * (M : ℤ) ^ 4 - 507688 * (M : ℤ) ^ 5 - 40498 * (M : ℤ) ^ 6 - 1345 * (M : ℤ) ^ 7) * i36 + (-58423680 - 125417376 * (M : ℤ) - 114999408 * (M : ℤ) ^ 2 - 58908216 * (M : ℤ) ^ 3 - 18457548 * (M : ℤ) ^ 4 - 3625464 * (M : ℤ) ^ 5 - 436272 * (M : ℤ) ^ 6 - 29424 * (M : ℤ) ^ 7 - 852 * (M : ℤ) ^ 8) * i37 + (41348160 + 69760992 * (M : ℤ) + 48715612 * (M : ℤ) ^ 2 + 18347018 * (M : ℤ) ^ 3 + 4039600 * (M : ℤ) ^ 4 + 521468 * (M : ℤ) ^ 5 + 36628 * (M : ℤ) ^ 6 + 1082 * (M : ℤ) ^ 7) * i38 + (10750320 + 18655884 * (M : ℤ) + 13080384 * (M : ℤ) ^ 2 + 4709689 * (M : ℤ) ^ 3 + 885299 * (M : ℤ) ^ 4 + 65686 * (M : ℤ) ^ 5 - 4114 * (M : ℤ) ^ 6 - 1019 * (M : ℤ) ^ 7 - 49 * (M : ℤ) ^ 8) * i39 + (58423680 + 125417376 * (M : ℤ) + 114999408 * (M : ℤ) ^ 2 + 58908216 * (M : ℤ) ^ 3 + 18457548 * (M : ℤ) ^ 4 + 3625464 * (M : ℤ) ^ 5 + 436272 * (M : ℤ) ^ 6 + 29424 * (M : ℤ) ^ 7 + 852 * (M : ℤ) ^ 8) * i40 + (-69174000 - 144073260 * (M : ℤ) - 128079792 * (M : ℤ) ^ 2 - 63617905 * (M : ℤ) ^ 3 - 19342847 * (M : ℤ) ^ 4 - 3691150 * (M : ℤ) ^ 5 - 432158 * (M : ℤ) ^ 6 - 28405 * (M : ℤ) ^ 7 - 803 * (M : ℤ) ^ 8) * i41 + (25356240 + 50010228 * (M : ℤ) + 41830236 * (M : ℤ) ^ 2 + 19436743 * (M : ℤ) ^ 3 + 5499686 * (M : ℤ) ^ 4 + 972052 * (M : ℤ) ^ 5 + 104954 * (M : ℤ) ^ 6 + 6337 * (M : ℤ) ^ 7 + 164 * (M : ℤ) ^ 8) * i42 + (29211840 + 62708688 * (M : ℤ) + 57499704 * (M : ℤ) ^ 2 + 29454108 * (M : ℤ) ^ 3 + 9228774 * (M : ℤ) ^ 4 + 1812732 * (M : ℤ) ^ 5 + 218136 * (M : ℤ) ^ 6 + 14712 * (M : ℤ) ^ 7 + 426 * (M : ℤ) ^ 8) * i43 + (-54568080 - 112718916 * (M : ℤ) - 99329940 * (M : ℤ) ^ 2 - 48890851 * (M : ℤ) ^ 3 - 14728460 * (M : ℤ) ^ 4 - 2784784 * (M : ℤ) ^ 5 - 323090 * (M : ℤ) ^ 6 - 21049 * (M : ℤ) ^ 7 - 590 * (M : ℤ) ^ 8) * i44 + (39962160 + 81364572 * (M : ℤ) + 70580088 * (M : ℤ) ^ 2 + 34163797 * (M : ℤ) ^ 3 + 10114073 * (M : ℤ) ^ 4 + 1878418 * (M : ℤ) ^ 5 + 214022 * (M : ℤ) ^ 6 + 13693 * (M : ℤ) ^ 7 + 377 * (M : ℤ) ^ 8) * i45 + (-25356240 - 50010228 * (M : ℤ) - 41830236 * (M : ℤ) ^ 2 - 19436743 * (M : ℤ) ^ 3 - 5499686 * (M : ℤ) ^ 4 - 972052 * (M : ℤ) ^ 5 - 104954 * (M : ℤ) ^ 6 - 6337 * (M : ℤ) ^ 7 - 164 * (M : ℤ) ^ 8) * i46 + (-36514800 - 67431420 * (M : ℤ) - 53836092 * (M : ℤ) ^ 2 - 24274515 * (M : ℤ) ^ 3 - 6762237 * (M : ℤ) ^ 4 - 1191990 * (M : ℤ) ^ 5 - 129858 * (M : ℤ) ^ 6 - 7995 * (M : ℤ) ^ 7 - 213 * (M : ℤ) ^ 8) * i47 + (14605920 + 31354344 * (M : ℤ) + 28749852 * (M : ℤ) ^ 2 + 14727054 * (M : ℤ) ^ 3 + 4614387 * (M : ℤ) ^ 4 + 906366 * (M : ℤ) ^ 5 + 109068 * (M : ℤ) ^ 6 + 7356 * (M : ℤ) ^ 7 + 213 * (M : ℤ) ^ 8) * i48 + (-20623680 - 34706976 * (M : ℤ) - 24328348 * (M : ℤ) ^ 2 - 9248330 * (M : ℤ) ^ 3 - 2065360 * (M : ℤ) ^ 4 - 271544 * (M : ℤ) ^ 5 - 19492 * (M : ℤ) ^ 6 - 590 * (M : ℤ) ^ 7) * i49 + (-24343200 - 41708520 * (M : ℤ) - 30005016 * (M : ℤ) ^ 2 - 11756058 * (M : ℤ) ^ 3 - 2711130 * (M : ℤ) ^ 4 - 368250 * (M : ℤ) ^ 5 - 27294 * (M : ℤ) ^ 6 - 852 * (M : ℤ) ^ 7) * i50 + (-14605920 - 31354344 * (M : ℤ) - 28749852 * (M : ℤ) ^ 2 - 14727054 * (M : ℤ) ^ 3 - 4614387 * (M : ℤ) ^ 4 - 906366 * (M : ℤ) ^ 5 - 109068 * (M : ℤ) ^ 6 - 7356 * (M : ℤ) ^ 7 - 213 * (M : ℤ) ^ 8) * i51 + (14605920 + 31354344 * (M : ℤ) + 28749852 * (M : ℤ) ^ 2 + 14727054 * (M : ℤ) ^ 3 + 4614387 * (M : ℤ) ^ 4 + 906366 * (M : ℤ) ^ 5 + 109068 * (M : ℤ) ^ 6 + 7356 * (M : ℤ) ^ 7 + 213 * (M : ℤ) ^ 8) * i52 + (-14605920 - 31354344 * (M : ℤ) - 28749852 * (M : ℤ) ^ 2 - 14727054 * (M : ℤ) ^ 3 - 4614387 * (M : ℤ) ^ 4 - 906366 * (M : ℤ) ^ 5 - 109068 * (M : ℤ) ^ 6 - 7356 * (M : ℤ) ^ 7 - 213 * (M : ℤ) ^ 8) * i53 + (14605920 + 31354344 * (M : ℤ) + 28749852 * (M : ℤ) ^ 2 + 14727054 * (M : ℤ) ^ 3 + 4614387 * (M : ℤ) ^ 4 + 906366 * (M : ℤ) ^ 5 + 109068 * (M : ℤ) ^ 6 + 7356 * (M : ℤ) ^ 7 + 213 * (M : ℤ) ^ 8) * i54 + (-14605920 - 31354344 * (M : ℤ) - 28749852 * (M : ℤ) ^ 2 - 14727054 * (M : ℤ) ^ 3 - 4614387 * (M : ℤ) ^ 4 - 906366 * (M : ℤ) ^ 5 - 109068 * (M : ℤ) ^ 6 - 7356 * (M : ℤ) ^ 7 - 213 * (M : ℤ) ^ 8) * i55 + (14605920 + 31354344 * (M : ℤ) + 28749852 * (M : ℤ) ^ 2 + 14727054 * (M : ℤ) ^ 3 + 4614387 * (M : ℤ) ^ 4 + 906366 * (M : ℤ) ^ 5 + 109068 * (M : ℤ) ^ 6 + 7356 * (M : ℤ) ^ 7 + 213 * (M : ℤ) ^ 8) * i56 + (7302960 + 12025692 * (M : ℤ) + 8362080 * (M : ℤ) ^ 2 + 3182487 * (M : ℤ) ^ 3 + 715950 * (M : ℤ) ^ 4 + 95208 * (M : ℤ) ^ 5 + 6930 * (M : ℤ) ^ 6 + 213 * (M : ℤ) ^ 7) * i57
 
-/-- Controls: the entry's listed terms, a(2) to a(28). -/
-theorem controls :
-    a 2 = 1 ∧ a 3 = 4 ∧ a 4 = 10 ∧ a 5 = 29 ∧
-    a 6 = 81 ∧ a 7 = 230 ∧ a 8 = 652 ∧ a 9 = 1854 ∧
-    a 10 = 5278 ∧ a 11 = 15048 ∧ a 12 = 42956 ∧ a 13 = 122772 ∧
-    a 14 = 351300 ∧ a 15 = 1006344 ∧ a 16 = 2885952 ∧ a 17 = 8285001 ∧
-    a 18 = 23809113 ∧ a 19 = 68490060 ∧ a 20 = 197211394 ∧ a 21 = 568385609 ∧
-    a 22 = 1639635613 ∧ a 23 = 4734036134 ∧ a 24 = 13679894484 ∧ a 25 = 39562904855 ∧
-    a 26 = 114507905551 ∧ a 27 = 331674931656 ∧ a 28 = 961408814434 := by
-  have v2 : a 2 = 1 := by decide +kernel
-  have v3 : a 3 = 4 := by decide +kernel
-  have v4 : a 4 = 10 := by decide +kernel
-  have v5 : a 5 = 29 := by decide +kernel
-  have v6 : a 6 = 81 := by
-    have h := recur 6 (by norm_num)
-    rw [show (6 : ℕ) - 1 = 5 from rfl, show (6 : ℕ) - 2 = 4 from rfl, show (6 : ℕ) - 3 = 3 from rfl, show (6 : ℕ) - 4 = 2 from rfl, v5, v4, v3, v2] at h
-    generalize a 6 = x at h ⊢
-    push_cast at h
-    omega
-  have v7 : a 7 = 230 := by
-    have h := recur 7 (by norm_num)
-    rw [show (7 : ℕ) - 1 = 6 from rfl, show (7 : ℕ) - 2 = 5 from rfl, show (7 : ℕ) - 3 = 4 from rfl, show (7 : ℕ) - 4 = 3 from rfl, v6, v5, v4, v3] at h
-    generalize a 7 = x at h ⊢
-    push_cast at h
-    omega
-  have v8 : a 8 = 652 := by
-    have h := recur 8 (by norm_num)
-    rw [show (8 : ℕ) - 1 = 7 from rfl, show (8 : ℕ) - 2 = 6 from rfl, show (8 : ℕ) - 3 = 5 from rfl, show (8 : ℕ) - 4 = 4 from rfl, v7, v6, v5, v4] at h
-    generalize a 8 = x at h ⊢
-    push_cast at h
-    omega
-  have v9 : a 9 = 1854 := by
-    have h := recur 9 (by norm_num)
-    rw [show (9 : ℕ) - 1 = 8 from rfl, show (9 : ℕ) - 2 = 7 from rfl, show (9 : ℕ) - 3 = 6 from rfl, show (9 : ℕ) - 4 = 5 from rfl, v8, v7, v6, v5] at h
-    generalize a 9 = x at h ⊢
-    push_cast at h
-    omega
-  have v10 : a 10 = 5278 := by
-    have h := recur 10 (by norm_num)
-    rw [show (10 : ℕ) - 1 = 9 from rfl, show (10 : ℕ) - 2 = 8 from rfl, show (10 : ℕ) - 3 = 7 from rfl, show (10 : ℕ) - 4 = 6 from rfl, v9, v8, v7, v6] at h
-    generalize a 10 = x at h ⊢
-    push_cast at h
-    omega
-  have v11 : a 11 = 15048 := by
-    have h := recur 11 (by norm_num)
-    rw [show (11 : ℕ) - 1 = 10 from rfl, show (11 : ℕ) - 2 = 9 from rfl, show (11 : ℕ) - 3 = 8 from rfl, show (11 : ℕ) - 4 = 7 from rfl, v10, v9, v8, v7] at h
-    generalize a 11 = x at h ⊢
-    push_cast at h
-    omega
-  have v12 : a 12 = 42956 := by
-    have h := recur 12 (by norm_num)
-    rw [show (12 : ℕ) - 1 = 11 from rfl, show (12 : ℕ) - 2 = 10 from rfl, show (12 : ℕ) - 3 = 9 from rfl, show (12 : ℕ) - 4 = 8 from rfl, v11, v10, v9, v8] at h
-    generalize a 12 = x at h ⊢
-    push_cast at h
-    omega
-  have v13 : a 13 = 122772 := by
-    have h := recur 13 (by norm_num)
-    rw [show (13 : ℕ) - 1 = 12 from rfl, show (13 : ℕ) - 2 = 11 from rfl, show (13 : ℕ) - 3 = 10 from rfl, show (13 : ℕ) - 4 = 9 from rfl, v12, v11, v10, v9] at h
-    generalize a 13 = x at h ⊢
-    push_cast at h
-    omega
-  have v14 : a 14 = 351300 := by
-    have h := recur 14 (by norm_num)
-    rw [show (14 : ℕ) - 1 = 13 from rfl, show (14 : ℕ) - 2 = 12 from rfl, show (14 : ℕ) - 3 = 11 from rfl, show (14 : ℕ) - 4 = 10 from rfl, v13, v12, v11, v10] at h
-    generalize a 14 = x at h ⊢
-    push_cast at h
-    omega
-  have v15 : a 15 = 1006344 := by
-    have h := recur 15 (by norm_num)
-    rw [show (15 : ℕ) - 1 = 14 from rfl, show (15 : ℕ) - 2 = 13 from rfl, show (15 : ℕ) - 3 = 12 from rfl, show (15 : ℕ) - 4 = 11 from rfl, v14, v13, v12, v11] at h
-    generalize a 15 = x at h ⊢
-    push_cast at h
-    omega
-  have v16 : a 16 = 2885952 := by
-    have h := recur 16 (by norm_num)
-    rw [show (16 : ℕ) - 1 = 15 from rfl, show (16 : ℕ) - 2 = 14 from rfl, show (16 : ℕ) - 3 = 13 from rfl, show (16 : ℕ) - 4 = 12 from rfl, v15, v14, v13, v12] at h
-    generalize a 16 = x at h ⊢
-    push_cast at h
-    omega
-  have v17 : a 17 = 8285001 := by
-    have h := recur 17 (by norm_num)
-    rw [show (17 : ℕ) - 1 = 16 from rfl, show (17 : ℕ) - 2 = 15 from rfl, show (17 : ℕ) - 3 = 14 from rfl, show (17 : ℕ) - 4 = 13 from rfl, v16, v15, v14, v13] at h
-    generalize a 17 = x at h ⊢
-    push_cast at h
-    omega
-  have v18 : a 18 = 23809113 := by
-    have h := recur 18 (by norm_num)
-    rw [show (18 : ℕ) - 1 = 17 from rfl, show (18 : ℕ) - 2 = 16 from rfl, show (18 : ℕ) - 3 = 15 from rfl, show (18 : ℕ) - 4 = 14 from rfl, v17, v16, v15, v14] at h
-    generalize a 18 = x at h ⊢
-    push_cast at h
-    omega
-  have v19 : a 19 = 68490060 := by
-    have h := recur 19 (by norm_num)
-    rw [show (19 : ℕ) - 1 = 18 from rfl, show (19 : ℕ) - 2 = 17 from rfl, show (19 : ℕ) - 3 = 16 from rfl, show (19 : ℕ) - 4 = 15 from rfl, v18, v17, v16, v15] at h
-    generalize a 19 = x at h ⊢
-    push_cast at h
-    omega
-  have v20 : a 20 = 197211394 := by
-    have h := recur 20 (by norm_num)
-    rw [show (20 : ℕ) - 1 = 19 from rfl, show (20 : ℕ) - 2 = 18 from rfl, show (20 : ℕ) - 3 = 17 from rfl, show (20 : ℕ) - 4 = 16 from rfl, v19, v18, v17, v16] at h
-    generalize a 20 = x at h ⊢
-    push_cast at h
-    omega
-  have v21 : a 21 = 568385609 := by
-    have h := recur 21 (by norm_num)
-    rw [show (21 : ℕ) - 1 = 20 from rfl, show (21 : ℕ) - 2 = 19 from rfl, show (21 : ℕ) - 3 = 18 from rfl, show (21 : ℕ) - 4 = 17 from rfl, v20, v19, v18, v17] at h
-    generalize a 21 = x at h ⊢
-    push_cast at h
-    omega
-  have v22 : a 22 = 1639635613 := by
-    have h := recur 22 (by norm_num)
-    rw [show (22 : ℕ) - 1 = 21 from rfl, show (22 : ℕ) - 2 = 20 from rfl, show (22 : ℕ) - 3 = 19 from rfl, show (22 : ℕ) - 4 = 18 from rfl, v21, v20, v19, v18] at h
-    generalize a 22 = x at h ⊢
-    push_cast at h
-    omega
-  have v23 : a 23 = 4734036134 := by
-    have h := recur 23 (by norm_num)
-    rw [show (23 : ℕ) - 1 = 22 from rfl, show (23 : ℕ) - 2 = 21 from rfl, show (23 : ℕ) - 3 = 20 from rfl, show (23 : ℕ) - 4 = 19 from rfl, v22, v21, v20, v19] at h
-    generalize a 23 = x at h ⊢
-    push_cast at h
-    omega
-  have v24 : a 24 = 13679894484 := by
-    have h := recur 24 (by norm_num)
-    rw [show (24 : ℕ) - 1 = 23 from rfl, show (24 : ℕ) - 2 = 22 from rfl, show (24 : ℕ) - 3 = 21 from rfl, show (24 : ℕ) - 4 = 20 from rfl, v23, v22, v21, v20] at h
-    generalize a 24 = x at h ⊢
-    push_cast at h
-    omega
-  have v25 : a 25 = 39562904855 := by
-    have h := recur 25 (by norm_num)
-    rw [show (25 : ℕ) - 1 = 24 from rfl, show (25 : ℕ) - 2 = 23 from rfl, show (25 : ℕ) - 3 = 22 from rfl, show (25 : ℕ) - 4 = 21 from rfl, v24, v23, v22, v21] at h
-    generalize a 25 = x at h ⊢
-    push_cast at h
-    omega
-  have v26 : a 26 = 114507905551 := by
-    have h := recur 26 (by norm_num)
-    rw [show (26 : ℕ) - 1 = 25 from rfl, show (26 : ℕ) - 2 = 24 from rfl, show (26 : ℕ) - 3 = 23 from rfl, show (26 : ℕ) - 4 = 22 from rfl, v25, v24, v23, v22] at h
-    generalize a 26 = x at h ⊢
-    push_cast at h
-    omega
-  have v27 : a 27 = 331674931656 := by
-    have h := recur 27 (by norm_num)
-    rw [show (27 : ℕ) - 1 = 26 from rfl, show (27 : ℕ) - 2 = 25 from rfl, show (27 : ℕ) - 3 = 24 from rfl, show (27 : ℕ) - 4 = 23 from rfl, v26, v25, v24, v23] at h
-    generalize a 27 = x at h ⊢
-    push_cast at h
-    omega
-  have v28 : a 28 = 961408814434 := by
-    have h := recur 28 (by norm_num)
-    rw [show (28 : ℕ) - 1 = 27 from rfl, show (28 : ℕ) - 2 = 26 from rfl, show (28 : ℕ) - 3 = 25 from rfl, show (28 : ℕ) - 4 = 24 from rfl, v27, v26, v25, v24] at h
-    generalize a 28 = x at h ⊢
-    push_cast at h
-    omega
-  exact ⟨v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28⟩
-
-/-- Mathar's conjecture. -/
-theorem conjecture : ∀ n : ℕ, 6 ≤ n →
-      -((n : ℤ) + 7) * (31 * (n : ℤ) - 87) * (a n : ℤ) + (164 * (n : ℤ) ^ 2 + 313 * (n : ℤ) - 2115) * (a (n - 1) : ℤ) + (-182 * (n : ℤ) ^ 2 + 229 * (n : ℤ) + 891) * (a (n - 2) : ℤ) + (-164 * (n : ℤ) ^ 2 + 59 * (n : ℤ) + 519) * (a (n - 3) : ℤ) + 3 * (71 * (n : ℤ) - 104) * ((n : ℤ) - 3) * (a (n - 4) : ℤ) = 0 :=
-  recur
-
-end OMA.S_oeis_a026152
+end OMA.P
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a026152.main :=
-  OMA.S_oeis_a026152.conjecture
+  OMA.P.part0
