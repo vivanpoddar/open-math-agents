@@ -1,386 +1,608 @@
 import OMAStatements.S_oeis_a026070
 import Mathlib
 
--- Credit: @hermitokatt (Lean proof with Claude Code)
+namespace OMA.Walk
 
-/-!
-Proof of R. J. Mathar's recurrence for A026070 (integer walks from 0 to 3, first two steps ±1).
+/-- Walks from x to y with n steps in {-1,0,1}, the first k steps being ±1. -/
+def Wk (k : ℕ) (x y : ℤ) (n : ℕ) : Set (Fin (n + 1) → ℤ) :=
+  {s | (∀ i : Fin (n + 1), i.val = 0 → s i = x) ∧
+       (∀ i : Fin (n + 1), i.val = n → s i = y) ∧
+       (∀ i j : Fin (n + 1), j.val = i.val + 1 → j.val ≤ k → |s j - s i| = 1) ∧
+       (∀ i j : Fin (n + 1), j.val = i.val + 1 → k < j.val → |s j - s i| ≤ 1)}
 
-1. Splitting an integer walk at its last step gives the recursions
-   `xz (L+1) y = xz L (y-1) + xz L (y+1)` (a `±1` step) and
-   `xz (L+1) y = xz L (y-1) + xz L y + xz L (y+1)` (a step in {-1, 0, 1}).
-2. Hence, after the first 2 step(s) `±1`, the count is a binomially weighted sum of trinomial
-   coefficients `T L d` (with `T (L+1) d = T L (d-1) + T L d + T L (d+1)`).
-3. The row relation `(L+d+1) T(L,d+1) + d T(L,d) - (L-d+1) T(L,d-1) = 0` expresses all values
-   through `T(m,0)` and `T(m,1)`; each recurrence, multiplied by a positive polynomial `D(m)`, is
-   an explicit linear combination of these relations (checked by `linear_combination`).
--/
+/-- The admissible first steps. -/
+def stepOK (k : ℕ) (d : ℤ) : Prop := if k = 0 then |d| ≤ 1 else |d| = 1
 
-namespace OMA.A026070Proof
-
-open OMA.S_oeis_a026070
-
-/-- Integer walks on `N` positions from `h` to `y`: steps with index `≤ k` are `±1`, later steps
-are in `{-1, 0, 1}`. -/
-def Y (k N : ℕ) (h y : ℤ) : Set (Fin N → ℤ) :=
-  {s | (∀ i : Fin N, i.val = 0 → s i = h) ∧
-       (∀ i : Fin N, i.val = N - 1 → s i = y) ∧
-       (∀ i j : Fin N, j.val = i.val + 1 → j.val ≤ k → |s j - s i| = 1) ∧
-       (∀ i j : Fin N, j.val = i.val + 1 → k < j.val → |s j - s i| ≤ 1)}
-
-/-- Extend a walk on `L+1` positions by a last value `y`. -/
-def ext (L : ℕ) (y : ℤ) (t : Fin (L + 1) → ℤ) : Fin (L + 2) → ℤ :=
-  fun i => if h : i.val < L + 1 then t ⟨i.val, h⟩ else y
-
-theorem ext_inj (L : ℕ) (y : ℤ) : Function.Injective (ext L y) := by
-  intro t t' h
-  funext i
-  have := congrFun h ⟨i.val, by omega⟩
-  simpa [ext, i.isLt] using this
-
-theorem stepY (k N : ℕ) (h y : ℤ) (s : Fin N → ℤ) (hs : s ∈ Y k N h y) :
-    ∀ v (hv : v < N), h - v ≤ s ⟨v, hv⟩ ∧ s ⟨v, hv⟩ ≤ h + v := by
-  intro v
-  induction v with
-  | zero => intro hv; have := hs.1 ⟨0, hv⟩ rfl; omega
-  | succ v ih =>
-    intro hv
-    have e := ih (by omega)
-    have d : |s ⟨v + 1, hv⟩ - s ⟨v, by omega⟩| ≤ 1 := by
-      by_cases hk : v + 1 ≤ k
-      · exact (hs.2.2.1 ⟨v, by omega⟩ ⟨v + 1, hv⟩ rfl hk).le
-      · exact hs.2.2.2 ⟨v, by omega⟩ ⟨v + 1, hv⟩ rfl (show k < v + 1 by omega)
-    rw [abs_le] at d
-    omega
-
-theorem Y_finite (k N : ℕ) (h y : ℤ) : (Y k N h y).Finite := by
-  apply (Set.Finite.pi (t := fun _ : Fin N => Set.Icc (h - N) (h + N))
-    (fun _ => Set.finite_Icc _ _)).subset
-  intro s hs
-  simp only [Set.mem_univ_pi, Set.mem_Icc]
-  intro i
-  have := stepY k N h y s hs i.val i.isLt
-  simp only [Fin.eta] at this
-  have hi := i.isLt
-  omega
-
-theorem Y_one (k : ℕ) (h y : ℤ) : (Y k 1 h y).ncard = if y = h then 1 else 0 := by
-  split_ifs with hy
-  · have : Y k 1 h y = {fun _ => h} := by
-      ext s
-      simp only [Set.mem_singleton_iff]
-      constructor
-      · intro hs; funext i; exact hs.1 i (by have := i.isLt; omega)
-      · rintro rfl
-        exact ⟨fun _ _ => rfl, fun _ _ => hy.symm,
-          fun i j hij _ => absurd hij (by have := j.isLt; omega),
-          fun i j hij _ => absurd hij (by have := j.isLt; omega)⟩
-    rw [this, Set.ncard_singleton]
-  · have : Y k 1 h y = ∅ := by
-      ext s
-      simp only [Set.mem_empty_iff_false, iff_false]
-      intro hs
-      exact hy ((hs.2.1 0 (by simp)).symm.trans (hs.1 0 rfl))
-    rw [this, Set.ncard_empty]
-
-theorem mem_Y_succ (k L : ℕ) (h y : ℤ) (s : Fin (L + 2) → ℤ) :
-    s ∈ Y k (L + 2) h y ↔ ∃ z t, t ∈ Y k (L + 1) h z ∧
-      (L + 1 ≤ k → |y - z| = 1) ∧ (k < L + 1 → |y - z| ≤ 1) ∧ ext L y t = s := by
+lemma mem_succ (k : ℕ) (x y : ℤ) (n : ℕ) (s : Fin (n + 2) → ℤ) :
+    s ∈ Wk k x y (n + 1) ↔ s 0 = x ∧ stepOK k (s 1 - s 0) ∧ Fin.tail s ∈ Wk (k - 1) (s 1) y n := by
   constructor
-  · rintro ⟨h0, hN, h1, h2⟩
-    refine ⟨s ⟨L, by omega⟩, fun i => s ⟨i.val, by omega⟩, ⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
-    · intro i hi; exact h0 _ hi
-    · intro i hi; exact congrArg s (Fin.ext (by simp at hi ⊢; omega))
-    · intro i j hij hj; exact h1 _ _ hij hj
-    · intro i j hij hj; exact h2 _ _ hij hj
-    · intro hk
-      have e := h1 ⟨L, by omega⟩ ⟨L + 1, by omega⟩ rfl hk
-      rwa [hN ⟨L + 1, by omega⟩ (by simp)] at e
-    · intro hk
-      have e := h2 ⟨L, by omega⟩ ⟨L + 1, by omega⟩ rfl hk
-      rwa [hN ⟨L + 1, by omega⟩ (by simp)] at e
-    · funext i
-      by_cases hi : i.val < L + 1
-      · simp [ext, hi]
-      · simp only [ext, hi, dite_false]
-        exact (hN i (by omega)).symm
-  · rintro ⟨z, t, ⟨h0, hN, h1, h2⟩, hz1, hz2, rfl⟩
+  · rintro ⟨h0, hl, h1, h2⟩
+    refine ⟨h0 0 rfl, ?_, ?_, ?_, ?_, ?_⟩
+    · unfold stepOK
+      split_ifs with hk
+      · exact h2 0 1 (by simp) (by simp; omega)
+      · exact h1 0 1 (by simp) (by simp; omega)
+    · intro i hi
+      have : i = 0 := Fin.ext hi
+      subst this
+      rfl
+    · intro i hi
+      exact hl i.succ (by simp [hi])
+    · intro i j hij hjk
+      exact h1 i.succ j.succ (by simp [hij]) (by simp; omega)
+    · intro i j hij hjk
+      by_cases hc : k < j.val + 1
+      · exact h2 i.succ j.succ (by simp [hij]) (by simp; omega)
+      · have := h1 i.succ j.succ (by simp [hij]) (by simp; omega)
+        exact le_of_eq this
+  · rintro ⟨h0, hs, ht0, htl, ht1, ht2⟩
     refine ⟨?_, ?_, ?_, ?_⟩
     · intro i hi
-      simp only [ext, show i.val < L + 1 by omega, dite_true]
-      exact h0 _ hi
+      have : i = 0 := Fin.ext hi
+      subst this
+      exact h0
     · intro i hi
-      simp only [ext, show ¬ i.val < L + 1 by omega, dite_false]
-    · intro i j hij hj
-      by_cases hjl : j.val < L + 1
-      · simp only [ext, hjl, show i.val < L + 1 by omega, dite_true]
-        exact h1 ⟨i.val, by omega⟩ ⟨j.val, hjl⟩ hij hj
-      · simp only [ext, hjl, show i.val < L + 1 by omega, dite_true, dite_false]
-        rw [hN ⟨i.val, by omega⟩ (by simp; omega)]
-        exact hz1 (by omega)
-    · intro i j hij hj
-      by_cases hjl : j.val < L + 1
-      · simp only [ext, hjl, show i.val < L + 1 by omega, dite_true]
-        exact h2 ⟨i.val, by omega⟩ ⟨j.val, hjl⟩ hij hj
-      · simp only [ext, hjl, show i.val < L + 1 by omega, dite_true, dite_false]
-        rw [hN ⟨i.val, by omega⟩ (by simp; omega)]
-        exact hz2 (by omega)
+      obtain ⟨i', rfl⟩ : ∃ i' : Fin (n + 1), i'.succ = i := by
+        refine Fin.exists_succ_eq.mpr ?_
+        intro h
+        rw [h] at hi
+        simp at hi
+      exact htl i' (by simpa using hi)
+    · intro i j hij hjk
+      have hj0 : j ≠ 0 := by
+        intro h
+        rw [h] at hij
+        simp at hij
+      obtain ⟨j', rfl⟩ := Fin.exists_succ_eq.mpr hj0
+      rcases Fin.eq_zero_or_eq_succ i with rfl | ⟨i', rfl⟩
+      · have hj' : j' = 0 := by
+          apply Fin.ext
+          simpa using hij
+        subst hj'
+        unfold stepOK at hs
+        rw [if_neg (by simp at hjk; omega)] at hs
+        exact hs
+      · exact ht1 i' j' (by simpa using hij) (by simp at hjk; omega)
+    · intro i j hij hjk
+      have hj0 : j ≠ 0 := by
+        intro h
+        rw [h] at hij
+        simp at hij
+      obtain ⟨j', rfl⟩ := Fin.exists_succ_eq.mpr hj0
+      rcases Fin.eq_zero_or_eq_succ i with rfl | ⟨i', rfl⟩
+      · have hj' : j' = 0 := by
+          apply Fin.ext
+          simpa using hij
+        subst hj'
+        unfold stepOK at hs
+        split_ifs at hs with hk
+        · exact hs
+        · exact le_of_eq hs
+      · have hij' : j'.val = i'.val + 1 := by simpa using hij
+        by_cases hc : j'.val ≤ k - 1
+        · exact le_of_eq (ht1 i' j' hij' hc)
+        · exact ht2 i' j' hij' (by omega)
 
-theorem Y_M (k L : ℕ) (hk : k < L + 1) (h y : ℤ) :
-    Y k (L + 2) h y = ext L y '' Y k (L + 1) h (y - 1) ∪ ext L y '' Y k (L + 1) h y ∪
-      ext L y '' Y k (L + 1) h (y + 1) := by
-  ext s
-  rw [mem_Y_succ]
+/-- Number of walks with n steps and displacement d whose first k steps are ±1. -/
+def N : ℕ → ℕ → ℤ → ℕ
+  | _, 0, d => if d = 0 then 1 else 0
+  | 0, n + 1, d => N 0 n (d - 1) + N 0 n d + N 0 n (d + 1)
+  | k + 1, n + 1, d => N k n (d - 1) + N k n (d + 1)
+
+lemma N_zero (k : ℕ) (d : ℤ) : N k 0 d = if d = 0 then 1 else 0 := by
+  cases k <;> rfl
+
+lemma N_zero_succ (n : ℕ) (d : ℤ) : N 0 (n + 1) d = N 0 n (d - 1) + N 0 n d + N 0 n (d + 1) := rfl
+
+lemma N_succ_succ (k n : ℕ) (d : ℤ) : N (k + 1) (n + 1) d = N k n (d - 1) + N k n (d + 1) := rfl
+
+/-- Prepending a point. -/
+def cons (x : ℤ) (n : ℕ) (t : Fin (n + 1) → ℤ) : Fin (n + 2) → ℤ := @Fin.cons (n + 1) (fun _ => ℤ) x t
+
+lemma cons_zero (x : ℤ) (n : ℕ) (t : Fin (n + 1) → ℤ) : cons x n t 0 = x := rfl
+
+lemma cons_one (x : ℤ) (n : ℕ) (t : Fin (n + 1) → ℤ) : cons x n t 1 = t 0 := rfl
+
+lemma tail_cons (x : ℤ) (n : ℕ) (t : Fin (n + 1) → ℤ) : Fin.tail (cons x n t) = t := rfl
+
+lemma cons_self_tail (n : ℕ) (s : Fin (n + 2) → ℤ) : cons (s 0) n (Fin.tail s) = s :=
+  Fin.cons_self_tail s
+
+lemma cons_inj (x : ℤ) (n : ℕ) : Function.Injective (cons x n) := by
+  intro t t' h
+  have := congrArg Fin.tail h
+  rwa [tail_cons, tail_cons] at this
+
+/-- The walks whose second point is x + δ. -/
+lemma image_cons (k : ℕ) (x y δ : ℤ) (n : ℕ) (hδ : stepOK k δ) (s : Fin (n + 2) → ℤ) :
+    s ∈ (cons x n) '' (Wk (k - 1) (x + δ) y n)
+      ↔ s ∈ Wk k x y (n + 1) ∧ s 1 = x + δ := by
   constructor
-  · rintro ⟨z, t, ht, -, hz, rfl⟩
-    have : z = y - 1 ∨ z = y ∨ z = y + 1 := by
-      have := hz hk; rw [abs_le] at this; omega
-    rcases this with rfl | rfl | rfl
-    · exact Or.inl (Or.inl ⟨t, ht, rfl⟩)
-    · exact Or.inl (Or.inr ⟨t, ht, rfl⟩)
-    · exact Or.inr ⟨t, ht, rfl⟩
-  · rintro ((⟨t, ht, rfl⟩ | ⟨t, ht, rfl⟩) | ⟨t, ht, rfl⟩)
-    · exact ⟨y - 1, t, ht, fun h' => absurd h' (by omega), fun _ => by rw [abs_le]; omega, rfl⟩
-    · exact ⟨y, t, ht, fun h' => absurd h' (by omega), fun _ => by rw [abs_le]; omega, rfl⟩
-    · exact ⟨y + 1, t, ht, fun h' => absurd h' (by omega), fun _ => by rw [abs_le]; omega, rfl⟩
+  · rintro ⟨t, ht, rfl⟩
+    have ht0 : t 0 = x + δ := ht.1 0 rfl
+    have h1 : cons x n t 1 = x + δ := by
+      rw [cons_one, ht0]
+    refine ⟨(mem_succ k x y n _).mpr ⟨cons_zero x n t, ?_, ?_⟩, h1⟩
+    · rw [h1, cons_zero]
+      simpa using hδ
+    · rw [h1, tail_cons]
+      exact ht
+  · rintro ⟨hs, h1⟩
+    obtain ⟨h0, _, ht⟩ := (mem_succ k x y n s).mp hs
+    refine ⟨Fin.tail s, ?_, ?_⟩
+    · rw [h1] at ht
+      exact ht
+    · rw [← h0]
+      exact cons_self_tail n s
 
-theorem Y_P (k L : ℕ) (hk : L + 1 ≤ k) (h y : ℤ) :
-    Y k (L + 2) h y = ext L y '' Y k (L + 1) h (y - 1) ∪ ext L y '' Y k (L + 1) h (y + 1) := by
-  ext s
-  rw [mem_Y_succ]
-  constructor
-  · rintro ⟨z, t, ht, hz, -, rfl⟩
-    have : z = y - 1 ∨ z = y + 1 := by
-      have := hz hk; rw [abs_eq zero_le_one] at this; omega
-    rcases this with rfl | rfl
-    · exact Or.inl ⟨t, ht, rfl⟩
-    · exact Or.inr ⟨t, ht, rfl⟩
-  · rintro (⟨t, ht, rfl⟩ | ⟨t, ht, rfl⟩)
-    · exact ⟨y - 1, t, ht, fun _ => by rw [abs_eq zero_le_one]; omega,
-        fun h' => absurd h' (by omega), rfl⟩
-    · exact ⟨y + 1, t, ht, fun _ => by rw [abs_eq zero_le_one]; omega,
-        fun h' => absurd h' (by omega), rfl⟩
+/-- Finiteness and cardinality of the walk sets. -/
+theorem cnt (n : ℕ) : ∀ (k : ℕ) (x y : ℤ), (Wk k x y n).Finite ∧ (Wk k x y n).ncard = N k n (y - x) := by
+  induction n with
+  | zero =>
+    intro k x y
+    by_cases hxy : x = y
+    · subst hxy
+      have h : Wk k x x 0 = {fun _ => x} := by
+        ext s
+        simp only [Set.mem_singleton_iff]
+        constructor
+        · rintro ⟨h0, _⟩
+          funext i
+          exact h0 i (by omega)
+        · rintro rfl
+          refine ⟨fun _ _ => rfl, fun _ _ => rfl, ?_, ?_⟩ <;> intro i j hij <;> omega
+      rw [h, N_zero]
+      simp
+    · have h : Wk k x y 0 = ∅ := by
+        ext s
+        simp only [Set.mem_empty_iff_false, iff_false]
+        rintro ⟨h0, hl, _⟩
+        exact hxy ((h0 0 rfl).symm.trans (hl 0 rfl))
+      rw [h, N_zero, if_neg (by omega)]
+      simp
+  | succ n ih =>
+    intro k x y
+    have hdisj : ∀ δ₁ δ₂ : ℤ, δ₁ ≠ δ₂ → ∀ (A B : Set (Fin (n + 1) → ℤ)),
+        (∀ t ∈ A, t 0 = x + δ₁) → (∀ t ∈ B, t 0 = x + δ₂) →
+        Disjoint ((cons x n) '' A)
+          ((cons x n) '' B) := by
+      intro δ₁ δ₂ hne A B hA hB
+      rw [Set.disjoint_left]
+      rintro s ⟨t, ht, rfl⟩ ⟨t', ht', h⟩
+      have := cons_inj x n h
+      subst this
+      have h1 := hA _ ht
+      have h2 := hB _ ht'
+      omega
+    have hW0 : ∀ (k' : ℕ) (δ : ℤ), ∀ t ∈ Wk k' (x + δ) y n, t 0 = x + δ := fun k' δ t ht => ht.1 0 rfl
+    rcases k with _ | k
+    · -- all three steps
+      have hset : Wk 0 x y (n + 1) = (cons x n '' Wk 0 (x + (-1)) y n ∪ cons x n '' Wk 0 (x + 0) y n)
+          ∪ cons x n '' Wk 0 (x + 1) y n := by
+        ext s
+        simp only [Set.mem_union]
+        rw [image_cons 0 x y (-1) n (by simp [stepOK]), image_cons 0 x y 0 n (by simp [stepOK]),
+          image_cons 0 x y 1 n (by simp [stepOK])]
+        constructor
+        · intro hs
+          obtain ⟨h0, hst, _⟩ := (mem_succ 0 x y n s).mp hs
+          unfold stepOK at hst
+          rw [if_pos rfl, Int.abs_le_one_iff] at hst
+          rcases hst with h | h | h
+          · left; right
+            exact ⟨hs, by omega⟩
+          · right
+            exact ⟨hs, by omega⟩
+          · left; left
+            exact ⟨hs, by omega⟩
+        · rintro ((h | h) | h) <;> exact h.1
+      obtain ⟨f1, c1⟩ := ih 0 (x + (-1)) y
+      obtain ⟨f2, c2⟩ := ih 0 (x + 0) y
+      obtain ⟨f3, c3⟩ := ih 0 (x + 1) y
+      have d12 := hdisj (-1) 0 (by norm_num) _ _ (hW0 0 (-1)) (hW0 0 0)
+      have d13 := hdisj (-1) 1 (by norm_num) _ _ (hW0 0 (-1)) (hW0 0 1)
+      have d23 := hdisj 0 1 (by norm_num) _ _ (hW0 0 0) (hW0 0 1)
+      have g1 := f1.image (cons x n)
+      have g2 := f2.image (cons x n)
+      have g3 := f3.image (cons x n)
+      refine ⟨by rw [hset]; exact (g1.union g2).union g3, ?_⟩
+      rw [hset, Set.ncard_union_eq (Set.disjoint_union_left.mpr ⟨d13, d23⟩) (g1.union g2) g3,
+        Set.ncard_union_eq d12 g1 g2, Set.ncard_image_of_injective _ (cons_inj x n),
+        Set.ncard_image_of_injective _ (cons_inj x n), Set.ncard_image_of_injective _ (cons_inj x n),
+        c1, c2, c3, N_zero_succ]
+      rw [show y - (x + -1) = y - x + 1 from by ring, show y - (x + 0) = y - x from by ring,
+        show y - (x + 1) = y - x - 1 from by ring]
+      ring
+    · -- only ±1
+      have hset : Wk (k + 1) x y (n + 1) = cons x n '' Wk k (x + (-1)) y n ∪ cons x n '' Wk k (x + 1) y n := by
+        ext s
+        simp only [Set.mem_union]
+        have e1 := image_cons (k + 1) x y (-1) n (by simp [stepOK]) s
+        have e2 := image_cons (k + 1) x y 1 n (by simp [stepOK]) s
+        rw [Nat.add_sub_cancel] at e1 e2
+        rw [e1, e2]
+        constructor
+        · intro hs
+          obtain ⟨h0, hst, _⟩ := (mem_succ (k + 1) x y n s).mp hs
+          unfold stepOK at hst
+          rw [if_neg (by omega), abs_eq (by norm_num)] at hst
+          rcases hst with h | h
+          · right
+            exact ⟨hs, by omega⟩
+          · left
+            exact ⟨hs, by omega⟩
+        · rintro (h | h) <;> exact h.1
+      obtain ⟨f1, c1⟩ := ih k (x + (-1)) y
+      obtain ⟨f3, c3⟩ := ih k (x + 1) y
+      have d13 := hdisj (-1) 1 (by norm_num) _ _ (hW0 k (-1)) (hW0 k 1)
+      have g1 := f1.image (cons x n)
+      have g3 := f3.image (cons x n)
+      refine ⟨by rw [hset]; exact g1.union g3, ?_⟩
+      rw [hset, Set.ncard_union_eq d13 g1 g3, Set.ncard_image_of_injective _ (cons_inj x n),
+        Set.ncard_image_of_injective _ (cons_inj x n), c1, c3, N_succ_succ]
+      rw [show y - (x + -1) = y - x + 1 from by ring, show y - (x + 1) = y - x - 1 from by ring]
+      ring
 
-theorem disjY (k L : ℕ) (h y z w : ℤ) (hzw : z ≠ w) :
-    Disjoint (ext L y '' Y k (L + 1) h z) (ext L y '' Y k (L + 1) h w) := by
-  rw [Set.disjoint_left]
-  rintro s ⟨t, ht, rfl⟩ ⟨t', ht', e⟩
-  have e1 := congrFun e ⟨L, by omega⟩
-  simp only [ext, show L < L + 1 by omega, dite_true] at e1
-  rw [ht.2.1 ⟨L, by omega⟩ (by simp), ht'.2.1 ⟨L, by omega⟩ (by simp)] at e1
-  exact hzw e1.symm
-
-/-- `xz k L h y`: the number of integer walks of length `L` from `h` to `y`. -/
-noncomputable def xz (k L : ℕ) (h y : ℤ) : ℕ := (Y k (L + 1) h y).ncard
-
-theorem zlen0 (k : ℕ) (h y : ℤ) : xz k 0 h y = if y = h then 1 else 0 := Y_one k h y
-
-theorem zM (k L : ℕ) (hk : k < L + 1) (h y : ℤ) :
-    xz k (L + 1) h y = xz k L h (y - 1) + xz k L h y + xz k L h (y + 1) := by
-  unfold xz
-  have fA := (Y_finite k (L + 1) h (y - 1)).image (ext L y)
-  have fB := (Y_finite k (L + 1) h y).image (ext L y)
-  have fC := (Y_finite k (L + 1) h (y + 1)).image (ext L y)
-  have dAB := disjY k L h y (y - 1) y (by omega)
-  have dAC := disjY k L h y (y - 1) (y + 1) (by omega)
-  have dBC := disjY k L h y y (y + 1) (by omega)
-  rw [Y_M k L hk h y,
-    Set.ncard_union_eq (Set.disjoint_union_left.2 ⟨dAC, dBC⟩) (fA.union fB) fC,
-    Set.ncard_union_eq dAB fA fB, Set.ncard_image_of_injective _ (ext_inj _ _),
-    Set.ncard_image_of_injective _ (ext_inj _ _), Set.ncard_image_of_injective _ (ext_inj _ _)]
-
-theorem zP (k L : ℕ) (hk : L + 1 ≤ k) (h y : ℤ) :
-    xz k (L + 1) h y = xz k L h (y - 1) + xz k L h (y + 1) := by
-  unfold xz
-  rw [Y_P k L hk h y, Set.ncard_union_eq (disjY k L h y (y - 1) (y + 1) (by omega))
-    ((Y_finite _ _ _ _).image _) ((Y_finite _ _ _ _).image _),
-    Set.ncard_image_of_injective _ (ext_inj _ _), Set.ncard_image_of_injective _ (ext_inj _ _)]
-
-/-- Trinomial coefficients: `T L d` is the coefficient of `x^d` in `(x⁻¹ + 1 + x)^L`. -/
-def T : ℕ → ℤ → ℤ
-  | 0, d => if d = 0 then 1 else 0
-  | L + 1, d => T L (d - 1) + T L d + T L (d + 1)
-
-theorem T_zero (d : ℤ) : T 0 d = if d = 0 then 1 else 0 := rfl
-
-theorem T_succ (L : ℕ) (d : ℤ) : T (L + 1) d = T L (d - 1) + T L d + T L (d + 1) := rfl
-
-theorem T_succ' (L : ℕ) (d a b : ℤ) (ha : a = d - 1) (hb : b = d + 1) :
-    T (L + 1) d = T L a + T L d + T L b := by
-  subst ha hb; exact T_succ L d
-
-theorem T_symm (L : ℕ) : ∀ d, T L (-d) = T L d := by
-  induction L with
-  | zero => intro d; simp [T_zero]
-  | succ L ih =>
-    intro d
-    rw [T_succ, T_succ, show -d - 1 = -(d + 1) by ring, show -d + 1 = -(d - 1) by ring, ih, ih, ih]
-    ring
-
-theorem T_symm' (L : ℕ) (d e : ℤ) (h : e = -d) : T L e = T L d := by rw [h, T_symm]
-
-/-- The row relation `(L+d+1) T(L,d+1) + d T(L,d) - (L-d+1) T(L,d-1) = 0`. -/
-theorem T_rel (L : ℕ) : ∀ d : ℤ,
-    ((L : ℤ) + d + 1) * T L (d + 1) + d * T L d - ((L : ℤ) - d + 1) * T L (d - 1) = 0 := by
-  induction L with
+lemma N0_symm (n : ℕ) : ∀ d : ℤ, N 0 n (-d) = N 0 n d := by
+  induction n with
   | zero =>
     intro d
-    simp only [T_zero]
-    split_ifs <;> omega
-  | succ L ih =>
+    rw [N_zero, N_zero]
+    by_cases h : d = 0
+    · rw [if_pos h, if_pos (by omega)]
+    · rw [if_neg h, if_neg (by omega)]
+  | succ n ih =>
     intro d
-    have h1 := ih (d + 1)
-    have h0 := ih d
-    have hm := ih (d - 1)
-    rw [T_succ' L (d + 1) d (d + 2) (by ring) (by ring), T_succ' L d (d - 1) (d + 1) rfl rfl,
-      T_succ' L (d - 1) (d - 2) d (by ring) (by ring)]
-    rw [show d + 1 + 1 = d + 2 by ring, show d + 1 - 1 = d by ring] at h1
-    rw [show d - 1 + 1 = d by ring, show d - 1 - 1 = d - 2 by ring] at hm
-    push_cast
-    linear_combination h1 + h0 + hm
-
-theorem T_rel' (L : ℕ) (d e f : ℤ) (he : e = d + 1) (hf : f = d - 1) :
-    ((L : ℤ) + d + 1) * T L e + d * T L d - ((L : ℤ) - d + 1) * T L f = 0 := by
-  subst he hf; exact T_rel L d
-
-theorem TU (l : ℕ) : T (l + 1) 0 = T l 0 + 2 * T l 1 := by
-  rw [T_succ' l 0 (-1) 1 (by norm_num) (by norm_num), T_symm' l 1 (-1) (by norm_num)]; ring
-
-theorem TV (l : ℕ) : T (l + 1) 1 = T l 0 + T l 1 + T l 2 :=
-  T_succ' l 1 0 2 (by norm_num) (by norm_num)
-
-theorem T_relZ (l : ℕ) (L : ℤ) (hL : L = l) (c d e : ℤ) (hd : d = c + 1) (he : e = c - 1) :
-    (L + c + 1) * T l d + c * T l c - (L - c + 1) * T l e = 0 := by
-  subst hL; exact T_rel' l c d e hd he
-
-theorem Zb1 (k : ℕ) (hk : 1 ≤ k) : ∀ (y a b : ℤ), a = y - 1 → b = y + 1 →
-    (xz k 1 0 y : ℤ) = T 0 a + T 0 b := by
-  intro y a b ha hb
-  rw [zP k 0 (by omega) 0 y, Nat.cast_add, zlen0, zlen0, T_zero, T_zero]
-  split_ifs <;> omega
-
-theorem Zb2 (k : ℕ) (hk : 2 ≤ k) : ∀ (y a c b : ℤ), a = y - 2 → c = y → b = y + 2 →
-    (xz k 2 0 y : ℤ) = T 0 a + 2 * T 0 c + T 0 b := by
-  intro y a c b ha hc hb
-  rw [zP k 1 (by omega) 0 y, Nat.cast_add, Zb1 k (by omega) (y - 1) a c (by omega) (by omega),
-    Zb1 k (by omega) (y + 1) c b (by omega) (by omega)]
-  ring
-
-/-- After the first two steps `±1`, the walks grow like trinomial rows. -/
-theorem ZK (L : ℕ) : ∀ (y a c b : ℤ), a = y - 2 → c = y → b = y + 2 →
-    (xz 2 (L + 2) 0 y : ℤ) = T L a + 2 * T L c + T L b := by
-  induction L with
-  | zero => exact Zb2 2 le_rfl
-  | succ L ih =>
-    intro y a c b ha hc hb
-    show (xz 2 (L + 2 + 1) 0 y : ℤ) = _
-    rw [zM 2 (L + 2) (by omega) 0 y, Nat.cast_add, Nat.cast_add,
-      ih (y - 1) (a - 1) (c - 1) (b - 1) (by omega) (by omega) (by omega), ih y a c b ha hc hb,
-      ih (y + 1) (a + 1) (c + 1) (b + 1) (by omega) (by omega) (by omega),
-      T_succ L a, T_succ L c, T_succ L b]
+    rw [N_zero_succ, N_zero_succ, show -d - 1 = -(d + 1) from by ring, show -d + 1 = -(d - 1) from by ring,
+      ih, ih, ih]
     ring
 
-theorem walks_eq (n : ℕ) : walks n = Y 2 (n + 1) 0 3 := by
-  ext s
-  constructor
-  · rintro ⟨h0, hN, h1, h2⟩
-    exact ⟨h0, fun i hi => hN i (by omega), h1, h2⟩
-  · rintro ⟨h0, hN, h1, h2⟩
-    exact ⟨h0, fun i hi => hN i (by omega), h1, h2⟩
+/-- The three-term relation between neighbouring trinomial coefficients. -/
+lemma Irel0 (n : ℕ) : ∀ d : ℤ, ((n : ℤ) + d + 1) * (N 0 n (d + 1) : ℤ) + d * (N 0 n d : ℤ)
+    - ((n : ℤ) - d + 1) * (N 0 n (d - 1) : ℤ) = 0 := by
+  induction n with
+  | zero =>
+    intro d
+    rw [N_zero, N_zero, N_zero]
+    by_cases h1 : d = -1
+    · subst h1
+      norm_num
+    · by_cases h2 : d = 0
+      · subst h2
+        norm_num
+      · by_cases h3 : d = 1
+        · subst h3
+          norm_num
+        · rw [if_neg (by omega), if_neg h2, if_neg (by omega)]
+          norm_num
+  | succ n ih =>
+    intro d
+    rw [N_zero_succ, N_zero_succ, N_zero_succ, show d + 1 - 1 = d from by ring, show d - 1 + 1 = d from by ring]
+    have h1 := ih (d + 1)
+    have h2 := ih d
+    have h3 := ih (d - 1)
+    rw [show d + 1 - 1 = d from by ring] at h1
+    rw [show d - 1 + 1 = d from by ring] at h3
+    push_cast
+    linear_combination h1 + h2 + h3
 
-theorem a_closed (L : ℕ) : a (L + 2) = T L 1 + 2 * T L 3 + T L 5 := by
-  unfold a
-  rw [walks_eq]
-  change ((xz 2 (L + 2) 0 3 : ℕ) : ℤ) = _
-  exact ZK L 3 1 3 5 (by norm_num) (by norm_num) (by norm_num)
+lemma Irel (n : ℕ) (d dm dp : ℤ) (h1 : d - 1 = dm) (h2 : d + 1 = dp) :
+    ((n : ℤ) + d + 1) * (N 0 n dp : ℤ) + d * (N 0 n d : ℤ) - ((n : ℤ) - d + 1) * (N 0 n dm : ℤ) = 0 := by
+  subst h1 h2
+  exact Irel0 n d
 
-end OMA.A026070Proof
-
-open OMA.S_oeis_a026070 OMA.A026070Proof
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a026070.main := by
-  intro n hn
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 7 := ⟨n - 7, by omega⟩
-  have h0 : a (m + 7) = T (m + 5) 1 + 2 * T (m + 5) 3 + T (m + 5) 5 := a_closed (m + 5)
-  have h1 : a (m + 7 - 1) = T (m + 4) 1 + 2 * T (m + 4) 3 + T (m + 4) 5 := by
-    rw [show m + 7 - 1 = m + 4 + 2 by omega]; exact a_closed (m + 4)
-  have h2 : a (m + 7 - 2) = T (m + 3) 1 + 2 * T (m + 3) 3 + T (m + 3) 5 := by
-    rw [show m + 7 - 2 = m + 3 + 2 by omega]; exact a_closed (m + 3)
-  have h3 : a (m + 7 - 3) = T (m + 2) 1 + 2 * T (m + 2) 3 + T (m + 2) 5 := by
-    rw [show m + 7 - 3 = m + 2 + 2 by omega]; exact a_closed (m + 2)
-  have h4 : a (m + 7 - 4) = T (m + 1) 1 + 2 * T (m + 1) 3 + T (m + 1) 5 := by
-    rw [show m + 7 - 4 = m + 1 + 2 by omega]; exact a_closed (m + 1)
-  have h5 : a (m + 7 - 5) = T m 1 + 2 * T m 3 + T m 5 := by
-    rw [show m + 7 - 5 = m + 2 by omega]; exact a_closed (m)
-  rw [h0, h1, h2, h3, h4, h5]
-  have r0_2 := T_relZ (m) (m : ℤ) (by omega) 1 2 0 (by norm_num) (by norm_num)
-  have r0_3 := T_relZ (m) (m : ℤ) (by omega) 2 3 1 (by norm_num) (by norm_num)
-  have r0_4 := T_relZ (m) (m : ℤ) (by omega) 3 4 2 (by norm_num) (by norm_num)
-  have r0_5 := T_relZ (m) (m : ℤ) (by omega) 4 5 3 (by norm_num) (by norm_num)
-  have u1 : T (m + 1) 0 = T m 0 + 2 * T m 1 := TU (m)
-  have v1 : T (m + 1) 1 = T m 0 + T m 1 + T m 2 := TV (m)
-  have r1_2 := T_relZ (m + 1) ((m : ℤ) + 1) (by omega) 1 2 0 (by norm_num) (by norm_num)
-  have r1_3 := T_relZ (m + 1) ((m : ℤ) + 1) (by omega) 2 3 1 (by norm_num) (by norm_num)
-  have r1_4 := T_relZ (m + 1) ((m : ℤ) + 1) (by omega) 3 4 2 (by norm_num) (by norm_num)
-  have r1_5 := T_relZ (m + 1) ((m : ℤ) + 1) (by omega) 4 5 3 (by norm_num) (by norm_num)
-  have u2 : T (m + 2) 0 = T (m + 1) 0 + 2 * T (m + 1) 1 := TU (m + 1)
-  have v2 : T (m + 2) 1 = T (m + 1) 0 + T (m + 1) 1 + T (m + 1) 2 := TV (m + 1)
-  have r2_2 := T_relZ (m + 2) ((m : ℤ) + 2) (by omega) 1 2 0 (by norm_num) (by norm_num)
-  have r2_3 := T_relZ (m + 2) ((m : ℤ) + 2) (by omega) 2 3 1 (by norm_num) (by norm_num)
-  have r2_4 := T_relZ (m + 2) ((m : ℤ) + 2) (by omega) 3 4 2 (by norm_num) (by norm_num)
-  have r2_5 := T_relZ (m + 2) ((m : ℤ) + 2) (by omega) 4 5 3 (by norm_num) (by norm_num)
-  have u3 : T (m + 3) 0 = T (m + 2) 0 + 2 * T (m + 2) 1 := TU (m + 2)
-  have v3 : T (m + 3) 1 = T (m + 2) 0 + T (m + 2) 1 + T (m + 2) 2 := TV (m + 2)
-  have r3_2 := T_relZ (m + 3) ((m : ℤ) + 3) (by omega) 1 2 0 (by norm_num) (by norm_num)
-  have r3_3 := T_relZ (m + 3) ((m : ℤ) + 3) (by omega) 2 3 1 (by norm_num) (by norm_num)
-  have r3_4 := T_relZ (m + 3) ((m : ℤ) + 3) (by omega) 3 4 2 (by norm_num) (by norm_num)
-  have r3_5 := T_relZ (m + 3) ((m : ℤ) + 3) (by omega) 4 5 3 (by norm_num) (by norm_num)
-  have u4 : T (m + 4) 0 = T (m + 3) 0 + 2 * T (m + 3) 1 := TU (m + 3)
-  have v4 : T (m + 4) 1 = T (m + 3) 0 + T (m + 3) 1 + T (m + 3) 2 := TV (m + 3)
-  have r4_2 := T_relZ (m + 4) ((m : ℤ) + 4) (by omega) 1 2 0 (by norm_num) (by norm_num)
-  have r4_3 := T_relZ (m + 4) ((m : ℤ) + 4) (by omega) 2 3 1 (by norm_num) (by norm_num)
-  have r4_4 := T_relZ (m + 4) ((m : ℤ) + 4) (by omega) 3 4 2 (by norm_num) (by norm_num)
-  have r4_5 := T_relZ (m + 4) ((m : ℤ) + 4) (by omega) 4 5 3 (by norm_num) (by norm_num)
-  have u5 : T (m + 5) 0 = T (m + 4) 0 + 2 * T (m + 4) 1 := TU (m + 4)
-  have v5 : T (m + 5) 1 = T (m + 4) 0 + T (m + 4) 1 + T (m + 4) 2 := TV (m + 4)
-  have r5_2 := T_relZ (m + 5) ((m : ℤ) + 5) (by omega) 1 2 0 (by norm_num) (by norm_num)
-  have r5_3 := T_relZ (m + 5) ((m : ℤ) + 5) (by omega) 2 3 1 (by norm_num) (by norm_num)
-  have r5_4 := T_relZ (m + 5) ((m : ℤ) + 5) (by omega) 3 4 2 (by norm_num) (by norm_num)
-  have r5_5 := T_relZ (m + 5) ((m : ℤ) + 5) (by omega) 4 5 3 (by norm_num) (by norm_num)
+lemma lvl (n : ℕ) (d dm dp : ℤ) (h1 : d - 1 = dm) (h2 : d + 1 = dp) :
+    (N 0 (n + 1) d : ℤ) = N 0 n dm + N 0 n d + N 0 n dp := by
+  subst h1 h2
+  rw [N_zero_succ]
   push_cast
-  have hD : (1 * ((m : ℤ) + 3) * ((m : ℤ) + 4) * ((m : ℤ) + 5) * ((m : ℤ) + 6) * ((m : ℤ) + 7) * ((m : ℤ) + 8) * ((m : ℤ) + 9) : ℤ) ≠ 0 := by positivity
+  ring
+
+lemma lvlk (k n : ℕ) (d dm dp : ℤ) (h1 : d - 1 = dm) (h2 : d + 1 = dp) :
+    (N (k + 1) (n + 1) d : ℤ) = N k n dm + N k n dp := by
+  subst h1 h2
+  rw [N_succ_succ]
+  push_cast
+  ring
+
+lemma sym (n : ℕ) (d dn : ℤ) (h : -d = dn) : (N 0 n dn : ℤ) = N 0 n d := by
+  subst h
+  rw [N0_symm]
+
+
+end OMA.Walk
+
+namespace OMA.P026070
+
+open OMA.Walk
+
+lemma walks_eq (n : ℕ) : OMA.S_oeis_a026070.walks n = Wk 2 0 3 n := rfl
+
+lemma a_eq (n : ℕ) : OMA.S_oeis_a026070.a n = (N 2 n 3 : ℤ) := by
+  unfold OMA.S_oeis_a026070.a
+  rw [walks_eq, (cnt n 2 0 3).2]
+  norm_num
+
+theorem rec0 : ∀ n : ℕ, 8 ≤ n → ((n : ℤ) + 3) * OMA.S_oeis_a026070.a n + (-5 * (n : ℤ) - 6) * OMA.S_oeis_a026070.a (n - 1) + (3 * (n : ℤ) - 11) * OMA.S_oeis_a026070.a (n - 2) + (11 * (n : ℤ) - 8) * OMA.S_oeis_a026070.a (n - 3) + 2 * (-2 * (n : ℤ) + 17) * OMA.S_oeis_a026070.a (n - 4) + 6 * (-(n : ℤ) + 6) * OMA.S_oeis_a026070.a (n - 5)= 0 := by
+  intro n hn
+  obtain ⟨M, rfl⟩ : ∃ M, n = M + 8 := ⟨n - 8, by omega⟩
+  have e0_0 : OMA.S_oeis_a026070.a (M + 8) = (N 2 (M + 8) 3 : ℤ) := by
+    rw [show M + 8 = M + 8 from by omega]
+    exact a_eq (M + 8)
+  have e0_1 : OMA.S_oeis_a026070.a (M + 8 - 1) = (N 2 (M + 7) 3 : ℤ) := by
+    rw [show M + 8 - 1 = M + 7 from by omega]
+    exact a_eq (M + 7)
+  have e0_2 : OMA.S_oeis_a026070.a (M + 8 - 2) = (N 2 (M + 6) 3 : ℤ) := by
+    rw [show M + 8 - 2 = M + 6 from by omega]
+    exact a_eq (M + 6)
+  have e0_3 : OMA.S_oeis_a026070.a (M + 8 - 3) = (N 2 (M + 5) 3 : ℤ) := by
+    rw [show M + 8 - 3 = M + 5 from by omega]
+    exact a_eq (M + 5)
+  have e0_4 : OMA.S_oeis_a026070.a (M + 8 - 4) = (N 2 (M + 4) 3 : ℤ) := by
+    rw [show M + 8 - 4 = M + 4 from by omega]
+    exact a_eq (M + 4)
+  have e0_5 : OMA.S_oeis_a026070.a (M + 8 - 5) = (N 2 (M + 3) 3 : ℤ) := by
+    rw [show M + 8 - 5 = M + 3 from by omega]
+    exact a_eq (M + 3)
+  rw [e0_0, e0_1, e0_2, e0_3, e0_4, e0_5]
+  have f0_0 : (N 2 (M + 8) 3 : ℤ) = (N 1 (M + 7) 2 : ℤ) + (N 1 (M + 7) 4 : ℤ) :=
+    lvlk 1 (M + 7) 3 2 4 (by norm_num) (by norm_num)
+  have f0_1 : (N 2 (M + 7) 3 : ℤ) = (N 1 (M + 6) 2 : ℤ) + (N 1 (M + 6) 4 : ℤ) :=
+    lvlk 1 (M + 6) 3 2 4 (by norm_num) (by norm_num)
+  have f0_2 : (N 1 (M + 7) 4 : ℤ) = (N 0 (M + 6) 3 : ℤ) + (N 0 (M + 6) 5 : ℤ) :=
+    lvlk 0 (M + 6) 4 3 5 (by norm_num) (by norm_num)
+  have f0_3 : (N 1 (M + 7) 2 : ℤ) = (N 0 (M + 6) 1 : ℤ) + (N 0 (M + 6) 3 : ℤ) :=
+    lvlk 0 (M + 6) 2 1 3 (by norm_num) (by norm_num)
+  have f0_4 : (N 2 (M + 6) 3 : ℤ) = (N 1 (M + 5) 2 : ℤ) + (N 1 (M + 5) 4 : ℤ) :=
+    lvlk 1 (M + 5) 3 2 4 (by norm_num) (by norm_num)
+  have f0_5 : (N 1 (M + 6) 4 : ℤ) = (N 0 (M + 5) 3 : ℤ) + (N 0 (M + 5) 5 : ℤ) :=
+    lvlk 0 (M + 5) 4 3 5 (by norm_num) (by norm_num)
+  have f0_6 : (N 1 (M + 6) 2 : ℤ) = (N 0 (M + 5) 1 : ℤ) + (N 0 (M + 5) 3 : ℤ) :=
+    lvlk 0 (M + 5) 2 1 3 (by norm_num) (by norm_num)
+  have f0_7 : (N 0 (M + 6) 5 : ℤ) = (N 0 (M + 5) 4 : ℤ) + (N 0 (M + 5) 5 : ℤ) + (N 0 (M + 5) 6 : ℤ) :=
+    lvl (M + 5) 5 4 6 (by norm_num) (by norm_num)
+  have f0_8 : (N 0 (M + 6) 3 : ℤ) = (N 0 (M + 5) 2 : ℤ) + (N 0 (M + 5) 3 : ℤ) + (N 0 (M + 5) 4 : ℤ) :=
+    lvl (M + 5) 3 2 4 (by norm_num) (by norm_num)
+  have f0_9 : (N 0 (M + 6) 1 : ℤ) = (N 0 (M + 5) 0 : ℤ) + (N 0 (M + 5) 1 : ℤ) + (N 0 (M + 5) 2 : ℤ) :=
+    lvl (M + 5) 1 0 2 (by norm_num) (by norm_num)
+  have f0_10 : (N 2 (M + 5) 3 : ℤ) = (N 1 (M + 4) 2 : ℤ) + (N 1 (M + 4) 4 : ℤ) :=
+    lvlk 1 (M + 4) 3 2 4 (by norm_num) (by norm_num)
+  have f0_11 : (N 1 (M + 5) 4 : ℤ) = (N 0 (M + 4) 3 : ℤ) + (N 0 (M + 4) 5 : ℤ) :=
+    lvlk 0 (M + 4) 4 3 5 (by norm_num) (by norm_num)
+  have f0_12 : (N 1 (M + 5) 2 : ℤ) = (N 0 (M + 4) 1 : ℤ) + (N 0 (M + 4) 3 : ℤ) :=
+    lvlk 0 (M + 4) 2 1 3 (by norm_num) (by norm_num)
+  have f0_13 : (N 0 (M + 5) 6 : ℤ) = (N 0 (M + 4) 5 : ℤ) + (N 0 (M + 4) 6 : ℤ) + (N 0 (M + 4) 7 : ℤ) :=
+    lvl (M + 4) 6 5 7 (by norm_num) (by norm_num)
+  have f0_14 : (N 0 (M + 5) 5 : ℤ) = (N 0 (M + 4) 4 : ℤ) + (N 0 (M + 4) 5 : ℤ) + (N 0 (M + 4) 6 : ℤ) :=
+    lvl (M + 4) 5 4 6 (by norm_num) (by norm_num)
+  have f0_15 : (N 0 (M + 5) 4 : ℤ) = (N 0 (M + 4) 3 : ℤ) + (N 0 (M + 4) 4 : ℤ) + (N 0 (M + 4) 5 : ℤ) :=
+    lvl (M + 4) 4 3 5 (by norm_num) (by norm_num)
+  have f0_16 : (N 0 (M + 5) 3 : ℤ) = (N 0 (M + 4) 2 : ℤ) + (N 0 (M + 4) 3 : ℤ) + (N 0 (M + 4) 4 : ℤ) :=
+    lvl (M + 4) 3 2 4 (by norm_num) (by norm_num)
+  have f0_17 : (N 0 (M + 5) 2 : ℤ) = (N 0 (M + 4) 1 : ℤ) + (N 0 (M + 4) 2 : ℤ) + (N 0 (M + 4) 3 : ℤ) :=
+    lvl (M + 4) 2 1 3 (by norm_num) (by norm_num)
+  have f0_18 : (N 0 (M + 5) 1 : ℤ) = (N 0 (M + 4) 0 : ℤ) + (N 0 (M + 4) 1 : ℤ) + (N 0 (M + 4) 2 : ℤ) :=
+    lvl (M + 4) 1 0 2 (by norm_num) (by norm_num)
+  have f0_19 : (N 0 (M + 5) 0 : ℤ) = (N 0 (M + 4) (-1) : ℤ) + (N 0 (M + 4) 0 : ℤ) + (N 0 (M + 4) 1 : ℤ) :=
+    lvl (M + 4) 0 (-1) 1 (by norm_num) (by norm_num)
+  have f0_20 : (N 2 (M + 4) 3 : ℤ) = (N 1 (M + 3) 2 : ℤ) + (N 1 (M + 3) 4 : ℤ) :=
+    lvlk 1 (M + 3) 3 2 4 (by norm_num) (by norm_num)
+  have f0_21 : (N 1 (M + 4) 4 : ℤ) = (N 0 (M + 3) 3 : ℤ) + (N 0 (M + 3) 5 : ℤ) :=
+    lvlk 0 (M + 3) 4 3 5 (by norm_num) (by norm_num)
+  have f0_22 : (N 1 (M + 4) 2 : ℤ) = (N 0 (M + 3) 1 : ℤ) + (N 0 (M + 3) 3 : ℤ) :=
+    lvlk 0 (M + 3) 2 1 3 (by norm_num) (by norm_num)
+  have f0_23 : (N 0 (M + 4) 7 : ℤ) = (N 0 (M + 3) 6 : ℤ) + (N 0 (M + 3) 7 : ℤ) + (N 0 (M + 3) 8 : ℤ) :=
+    lvl (M + 3) 7 6 8 (by norm_num) (by norm_num)
+  have f0_24 : (N 0 (M + 4) 6 : ℤ) = (N 0 (M + 3) 5 : ℤ) + (N 0 (M + 3) 6 : ℤ) + (N 0 (M + 3) 7 : ℤ) :=
+    lvl (M + 3) 6 5 7 (by norm_num) (by norm_num)
+  have f0_25 : (N 0 (M + 4) 5 : ℤ) = (N 0 (M + 3) 4 : ℤ) + (N 0 (M + 3) 5 : ℤ) + (N 0 (M + 3) 6 : ℤ) :=
+    lvl (M + 3) 5 4 6 (by norm_num) (by norm_num)
+  have f0_26 : (N 0 (M + 4) 4 : ℤ) = (N 0 (M + 3) 3 : ℤ) + (N 0 (M + 3) 4 : ℤ) + (N 0 (M + 3) 5 : ℤ) :=
+    lvl (M + 3) 4 3 5 (by norm_num) (by norm_num)
+  have f0_27 : (N 0 (M + 4) 3 : ℤ) = (N 0 (M + 3) 2 : ℤ) + (N 0 (M + 3) 3 : ℤ) + (N 0 (M + 3) 4 : ℤ) :=
+    lvl (M + 3) 3 2 4 (by norm_num) (by norm_num)
+  have f0_28 : (N 0 (M + 4) 2 : ℤ) = (N 0 (M + 3) 1 : ℤ) + (N 0 (M + 3) 2 : ℤ) + (N 0 (M + 3) 3 : ℤ) :=
+    lvl (M + 3) 2 1 3 (by norm_num) (by norm_num)
+  have f0_29 : (N 0 (M + 4) 1 : ℤ) = (N 0 (M + 3) 0 : ℤ) + (N 0 (M + 3) 1 : ℤ) + (N 0 (M + 3) 2 : ℤ) :=
+    lvl (M + 3) 1 0 2 (by norm_num) (by norm_num)
+  have f0_30 : (N 0 (M + 4) 0 : ℤ) = (N 0 (M + 3) (-1) : ℤ) + (N 0 (M + 3) 0 : ℤ) + (N 0 (M + 3) 1 : ℤ) :=
+    lvl (M + 3) 0 (-1) 1 (by norm_num) (by norm_num)
+  have f0_31 : (N 0 (M + 4) (-1) : ℤ) = (N 0 (M + 3) (-2) : ℤ) + (N 0 (M + 3) (-1) : ℤ) + (N 0 (M + 3) 0 : ℤ) :=
+    lvl (M + 3) (-1) (-2) 0 (by norm_num) (by norm_num)
+  have f0_32 : (N 2 (M + 3) 3 : ℤ) = (N 1 (M + 2) 2 : ℤ) + (N 1 (M + 2) 4 : ℤ) :=
+    lvlk 1 (M + 2) 3 2 4 (by norm_num) (by norm_num)
+  have f0_33 : (N 1 (M + 3) 4 : ℤ) = (N 0 (M + 2) 3 : ℤ) + (N 0 (M + 2) 5 : ℤ) :=
+    lvlk 0 (M + 2) 4 3 5 (by norm_num) (by norm_num)
+  have f0_34 : (N 1 (M + 3) 2 : ℤ) = (N 0 (M + 2) 1 : ℤ) + (N 0 (M + 2) 3 : ℤ) :=
+    lvlk 0 (M + 2) 2 1 3 (by norm_num) (by norm_num)
+  have f0_35 : (N 0 (M + 3) 8 : ℤ) = (N 0 (M + 2) 7 : ℤ) + (N 0 (M + 2) 8 : ℤ) + (N 0 (M + 2) 9 : ℤ) :=
+    lvl (M + 2) 8 7 9 (by norm_num) (by norm_num)
+  have f0_36 : (N 0 (M + 3) 7 : ℤ) = (N 0 (M + 2) 6 : ℤ) + (N 0 (M + 2) 7 : ℤ) + (N 0 (M + 2) 8 : ℤ) :=
+    lvl (M + 2) 7 6 8 (by norm_num) (by norm_num)
+  have f0_37 : (N 0 (M + 3) 6 : ℤ) = (N 0 (M + 2) 5 : ℤ) + (N 0 (M + 2) 6 : ℤ) + (N 0 (M + 2) 7 : ℤ) :=
+    lvl (M + 2) 6 5 7 (by norm_num) (by norm_num)
+  have f0_38 : (N 0 (M + 3) 5 : ℤ) = (N 0 (M + 2) 4 : ℤ) + (N 0 (M + 2) 5 : ℤ) + (N 0 (M + 2) 6 : ℤ) :=
+    lvl (M + 2) 5 4 6 (by norm_num) (by norm_num)
+  have f0_39 : (N 0 (M + 3) 4 : ℤ) = (N 0 (M + 2) 3 : ℤ) + (N 0 (M + 2) 4 : ℤ) + (N 0 (M + 2) 5 : ℤ) :=
+    lvl (M + 2) 4 3 5 (by norm_num) (by norm_num)
+  have f0_40 : (N 0 (M + 3) 3 : ℤ) = (N 0 (M + 2) 2 : ℤ) + (N 0 (M + 2) 3 : ℤ) + (N 0 (M + 2) 4 : ℤ) :=
+    lvl (M + 2) 3 2 4 (by norm_num) (by norm_num)
+  have f0_41 : (N 0 (M + 3) 2 : ℤ) = (N 0 (M + 2) 1 : ℤ) + (N 0 (M + 2) 2 : ℤ) + (N 0 (M + 2) 3 : ℤ) :=
+    lvl (M + 2) 2 1 3 (by norm_num) (by norm_num)
+  have f0_42 : (N 0 (M + 3) 1 : ℤ) = (N 0 (M + 2) 0 : ℤ) + (N 0 (M + 2) 1 : ℤ) + (N 0 (M + 2) 2 : ℤ) :=
+    lvl (M + 2) 1 0 2 (by norm_num) (by norm_num)
+  have f0_43 : (N 0 (M + 3) 0 : ℤ) = (N 0 (M + 2) (-1) : ℤ) + (N 0 (M + 2) 0 : ℤ) + (N 0 (M + 2) 1 : ℤ) :=
+    lvl (M + 2) 0 (-1) 1 (by norm_num) (by norm_num)
+  have f0_44 : (N 0 (M + 3) (-1) : ℤ) = (N 0 (M + 2) (-2) : ℤ) + (N 0 (M + 2) (-1) : ℤ) + (N 0 (M + 2) 0 : ℤ) :=
+    lvl (M + 2) (-1) (-2) 0 (by norm_num) (by norm_num)
+  have f0_45 : (N 0 (M + 3) (-2) : ℤ) = (N 0 (M + 2) (-3) : ℤ) + (N 0 (M + 2) (-2) : ℤ) + (N 0 (M + 2) (-1) : ℤ) :=
+    lvl (M + 2) (-2) (-3) (-1) (by norm_num) (by norm_num)
+  have f0_46 : (N 1 (M + 2) 4 : ℤ) = (N 0 (M + 1) 3 : ℤ) + (N 0 (M + 1) 5 : ℤ) :=
+    lvlk 0 (M + 1) 4 3 5 (by norm_num) (by norm_num)
+  have f0_47 : (N 1 (M + 2) 2 : ℤ) = (N 0 (M + 1) 1 : ℤ) + (N 0 (M + 1) 3 : ℤ) :=
+    lvlk 0 (M + 1) 2 1 3 (by norm_num) (by norm_num)
+  have f0_48 : (N 0 (M + 2) 9 : ℤ) = (N 0 (M + 1) 8 : ℤ) + (N 0 (M + 1) 9 : ℤ) + (N 0 (M + 1) 10 : ℤ) :=
+    lvl (M + 1) 9 8 10 (by norm_num) (by norm_num)
+  have f0_49 : (N 0 (M + 2) 8 : ℤ) = (N 0 (M + 1) 7 : ℤ) + (N 0 (M + 1) 8 : ℤ) + (N 0 (M + 1) 9 : ℤ) :=
+    lvl (M + 1) 8 7 9 (by norm_num) (by norm_num)
+  have f0_50 : (N 0 (M + 2) 7 : ℤ) = (N 0 (M + 1) 6 : ℤ) + (N 0 (M + 1) 7 : ℤ) + (N 0 (M + 1) 8 : ℤ) :=
+    lvl (M + 1) 7 6 8 (by norm_num) (by norm_num)
+  have f0_51 : (N 0 (M + 2) 6 : ℤ) = (N 0 (M + 1) 5 : ℤ) + (N 0 (M + 1) 6 : ℤ) + (N 0 (M + 1) 7 : ℤ) :=
+    lvl (M + 1) 6 5 7 (by norm_num) (by norm_num)
+  have f0_52 : (N 0 (M + 2) 5 : ℤ) = (N 0 (M + 1) 4 : ℤ) + (N 0 (M + 1) 5 : ℤ) + (N 0 (M + 1) 6 : ℤ) :=
+    lvl (M + 1) 5 4 6 (by norm_num) (by norm_num)
+  have f0_53 : (N 0 (M + 2) 4 : ℤ) = (N 0 (M + 1) 3 : ℤ) + (N 0 (M + 1) 4 : ℤ) + (N 0 (M + 1) 5 : ℤ) :=
+    lvl (M + 1) 4 3 5 (by norm_num) (by norm_num)
+  have f0_54 : (N 0 (M + 2) 3 : ℤ) = (N 0 (M + 1) 2 : ℤ) + (N 0 (M + 1) 3 : ℤ) + (N 0 (M + 1) 4 : ℤ) :=
+    lvl (M + 1) 3 2 4 (by norm_num) (by norm_num)
+  have f0_55 : (N 0 (M + 2) 2 : ℤ) = (N 0 (M + 1) 1 : ℤ) + (N 0 (M + 1) 2 : ℤ) + (N 0 (M + 1) 3 : ℤ) :=
+    lvl (M + 1) 2 1 3 (by norm_num) (by norm_num)
+  have f0_56 : (N 0 (M + 2) 1 : ℤ) = (N 0 (M + 1) 0 : ℤ) + (N 0 (M + 1) 1 : ℤ) + (N 0 (M + 1) 2 : ℤ) :=
+    lvl (M + 1) 1 0 2 (by norm_num) (by norm_num)
+  have f0_57 : (N 0 (M + 2) 0 : ℤ) = (N 0 (M + 1) (-1) : ℤ) + (N 0 (M + 1) 0 : ℤ) + (N 0 (M + 1) 1 : ℤ) :=
+    lvl (M + 1) 0 (-1) 1 (by norm_num) (by norm_num)
+  have f0_58 : (N 0 (M + 2) (-1) : ℤ) = (N 0 (M + 1) (-2) : ℤ) + (N 0 (M + 1) (-1) : ℤ) + (N 0 (M + 1) 0 : ℤ) :=
+    lvl (M + 1) (-1) (-2) 0 (by norm_num) (by norm_num)
+  have f0_59 : (N 0 (M + 2) (-2) : ℤ) = (N 0 (M + 1) (-3) : ℤ) + (N 0 (M + 1) (-2) : ℤ) + (N 0 (M + 1) (-1) : ℤ) :=
+    lvl (M + 1) (-2) (-3) (-1) (by norm_num) (by norm_num)
+  have f0_60 : (N 0 (M + 2) (-3) : ℤ) = (N 0 (M + 1) (-4) : ℤ) + (N 0 (M + 1) (-3) : ℤ) + (N 0 (M + 1) (-2) : ℤ) :=
+    lvl (M + 1) (-3) (-4) (-2) (by norm_num) (by norm_num)
+  have f0_61 : (N 0 (M + 1) 10 : ℤ) = (N 0 M 9 : ℤ) + (N 0 M 10 : ℤ) + (N 0 M 11 : ℤ) :=
+    lvl M 10 9 11 (by norm_num) (by norm_num)
+  have f0_62 : (N 0 (M + 1) 9 : ℤ) = (N 0 M 8 : ℤ) + (N 0 M 9 : ℤ) + (N 0 M 10 : ℤ) :=
+    lvl M 9 8 10 (by norm_num) (by norm_num)
+  have f0_63 : (N 0 (M + 1) 8 : ℤ) = (N 0 M 7 : ℤ) + (N 0 M 8 : ℤ) + (N 0 M 9 : ℤ) :=
+    lvl M 8 7 9 (by norm_num) (by norm_num)
+  have f0_64 : (N 0 (M + 1) 7 : ℤ) = (N 0 M 6 : ℤ) + (N 0 M 7 : ℤ) + (N 0 M 8 : ℤ) :=
+    lvl M 7 6 8 (by norm_num) (by norm_num)
+  have f0_65 : (N 0 (M + 1) 6 : ℤ) = (N 0 M 5 : ℤ) + (N 0 M 6 : ℤ) + (N 0 M 7 : ℤ) :=
+    lvl M 6 5 7 (by norm_num) (by norm_num)
+  have f0_66 : (N 0 (M + 1) 5 : ℤ) = (N 0 M 4 : ℤ) + (N 0 M 5 : ℤ) + (N 0 M 6 : ℤ) :=
+    lvl M 5 4 6 (by norm_num) (by norm_num)
+  have f0_67 : (N 0 (M + 1) 4 : ℤ) = (N 0 M 3 : ℤ) + (N 0 M 4 : ℤ) + (N 0 M 5 : ℤ) :=
+    lvl M 4 3 5 (by norm_num) (by norm_num)
+  have f0_68 : (N 0 (M + 1) 3 : ℤ) = (N 0 M 2 : ℤ) + (N 0 M 3 : ℤ) + (N 0 M 4 : ℤ) :=
+    lvl M 3 2 4 (by norm_num) (by norm_num)
+  have f0_69 : (N 0 (M + 1) 2 : ℤ) = (N 0 M 1 : ℤ) + (N 0 M 2 : ℤ) + (N 0 M 3 : ℤ) :=
+    lvl M 2 1 3 (by norm_num) (by norm_num)
+  have f0_70 : (N 0 (M + 1) 1 : ℤ) = (N 0 M 0 : ℤ) + (N 0 M 1 : ℤ) + (N 0 M 2 : ℤ) :=
+    lvl M 1 0 2 (by norm_num) (by norm_num)
+  have f0_71 : (N 0 (M + 1) 0 : ℤ) = (N 0 M (-1) : ℤ) + (N 0 M 0 : ℤ) + (N 0 M 1 : ℤ) :=
+    lvl M 0 (-1) 1 (by norm_num) (by norm_num)
+  have f0_72 : (N 0 (M + 1) (-1) : ℤ) = (N 0 M (-2) : ℤ) + (N 0 M (-1) : ℤ) + (N 0 M 0 : ℤ) :=
+    lvl M (-1) (-2) 0 (by norm_num) (by norm_num)
+  have f0_73 : (N 0 (M + 1) (-2) : ℤ) = (N 0 M (-3) : ℤ) + (N 0 M (-2) : ℤ) + (N 0 M (-1) : ℤ) :=
+    lvl M (-2) (-3) (-1) (by norm_num) (by norm_num)
+  have f0_74 : (N 0 (M + 1) (-3) : ℤ) = (N 0 M (-4) : ℤ) + (N 0 M (-3) : ℤ) + (N 0 M (-2) : ℤ) :=
+    lvl M (-3) (-4) (-2) (by norm_num) (by norm_num)
+  have f0_75 : (N 0 (M + 1) (-4) : ℤ) = (N 0 M (-5) : ℤ) + (N 0 M (-4) : ℤ) + (N 0 M (-3) : ℤ) :=
+    lvl M (-4) (-5) (-3) (by norm_num) (by norm_num)
+  have f0_76 : (N 0 M (-5) : ℤ) = (N 0 M 5 : ℤ) := sym M 5 (-5) (by norm_num)
+  have f0_77 : (N 0 M (-4) : ℤ) = (N 0 M 4 : ℤ) := sym M 4 (-4) (by norm_num)
+  have f0_78 : (N 0 M (-3) : ℤ) = (N 0 M 3 : ℤ) := sym M 3 (-3) (by norm_num)
+  have f0_79 : (N 0 M (-2) : ℤ) = (N 0 M 2 : ℤ) := sym M 2 (-2) (by norm_num)
+  have f0_80 : (N 0 M (-1) : ℤ) = (N 0 M 1 : ℤ) := sym M 1 (-1) (by norm_num)
+  have i0_1 := Irel M 1 0 2 (by norm_num) (by norm_num)
+  have i0_2 := Irel M 2 1 3 (by norm_num) (by norm_num)
+  have i0_3 := Irel M 3 2 4 (by norm_num) (by norm_num)
+  have i0_5 := Irel M 5 4 6 (by norm_num) (by norm_num)
+  have i0_7 := Irel M 7 6 8 (by norm_num) (by norm_num)
+  have i0_8 := Irel M 8 7 9 (by norm_num) (by norm_num)
+  have i0_9 := Irel M 9 8 10 (by norm_num) (by norm_num)
+  have i0_10 := Irel M 10 9 11 (by norm_num) (by norm_num)
+  have hD : (1 : ℤ) ≠ 0 := by positivity
   refine (mul_eq_zero.mp ?_).resolve_left hD
-  linear_combination (217728 - 38448 * (m : ℤ) - 170544 * (m : ℤ) ^ 2 - 98852 * (m : ℤ) ^ 3 - 26748 * (m : ℤ) ^ 4 - 3812 * (m : ℤ) ^ 5 - 276 * (m : ℤ) ^ 6 - 8 * (m : ℤ) ^ 7) * r0_2
-      + (-725760 - 1466496 * (m : ℤ) - 1063668 * (m : ℤ) ^ 2 - 398022 * (m : ℤ) ^ 3 - 84780 * (m : ℤ) ^ 4 - 10344 * (m : ℤ) ^ 5 - 672 * (m : ℤ) ^ 6 - 18 * (m : ℤ) ^ 7) * r0_3
-      + (217728 + 409104 * (m : ℤ) + 255096 * (m : ℤ) ^ 2 + 73920 * (m : ℤ) ^ 3 + 10992 * (m : ℤ) ^ 4 + 816 * (m : ℤ) ^ 5 + 24 * (m : ℤ) ^ 6) * r0_4
-      + (-217728 - 463536 * (m : ℤ) - 357372 * (m : ℤ) ^ 2 - 137694 * (m : ℤ) ^ 3 - 29472 * (m : ℤ) ^ 4 - 3564 * (m : ℤ) ^ 5 - 228 * (m : ℤ) ^ 6 - 6 * (m : ℤ) ^ 7) * r0_5
-      + (580608 + 1973952 * (m : ℤ) + 2444232 * (m : ℤ) ^ 2 + 1442092 * (m : ℤ) ^ 3 + 472696 * (m : ℤ) ^ 4 + 91168 * (m : ℤ) ^ 5 + 10288 * (m : ℤ) ^ 6 + 628 * (m : ℤ) ^ 7 + 16 * (m : ℤ) ^ 8) * u1
-      + (-580608 - 2191680 * (m : ℤ) - 2405784 * (m : ℤ) ^ 2 - 1271548 * (m : ℤ) ^ 3 - 373844 * (m : ℤ) ^ 4 - 64420 * (m : ℤ) ^ 5 - 6476 * (m : ℤ) ^ 6 - 352 * (m : ℤ) ^ 7 - 8 * (m : ℤ) ^ 8) * v1
-      + (308448 + 981756 * (m : ℤ) + 769836 * (m : ℤ) ^ 2 + 280372 * (m : ℤ) ^ 3 + 55132 * (m : ℤ) ^ 4 + 6024 * (m : ℤ) ^ 5 + 344 * (m : ℤ) ^ 6 + 8 * (m : ℤ) ^ 7) * r1_2
-      + (562464 + 252468 * (m : ℤ) - 131694 * (m : ℤ) ^ 2 - 122188 * (m : ℤ) ^ 3 - 36764 * (m : ℤ) ^ 4 - 5468 * (m : ℤ) ^ 5 - 406 * (m : ℤ) ^ 6 - 12 * (m : ℤ) ^ 7) * r1_3
-      + (-145152 - 42912 * (m : ℤ) + 42024 * (m : ℤ) ^ 2 + 25160 * (m : ℤ) ^ 3 + 5192 * (m : ℤ) ^ 4 + 472 * (m : ℤ) ^ 5 + 16 * (m : ℤ) ^ 6) * r1_4
-      + (181440 + 89928 * (m : ℤ) - 41802 * (m : ℤ) ^ 2 - 41956 * (m : ℤ) ^ 3 - 12780 * (m : ℤ) ^ 4 - 1888 * (m : ℤ) ^ 5 - 138 * (m : ℤ) ^ 6 - 4 * (m : ℤ) ^ 7) * r1_5
-      + (-1632960 - 3177144 * (m : ℤ) - 2420172 * (m : ℤ) ^ 2 - 957828 * (m : ℤ) ^ 3 - 215080 * (m : ℤ) ^ 4 - 27536 * (m : ℤ) ^ 5 - 1868 * (m : ℤ) ^ 6 - 52 * (m : ℤ) ^ 7) * u2
-      + (1905120 + 3860892 * (m : ℤ) + 3112812 * (m : ℤ) ^ 2 + 1349712 * (m : ℤ) ^ 3 + 352272 * (m : ℤ) ^ 4 + 57548 * (m : ℤ) ^ 5 + 5788 * (m : ℤ) ^ 6 + 328 * (m : ℤ) ^ 7 + 8 * (m : ℤ) ^ 8) * v2
-      + (220320 + 536724 * (m : ℤ) + 452880 * (m : ℤ) ^ 2 + 190462 * (m : ℤ) ^ 3 + 44750 * (m : ℤ) ^ 4 + 5954 * (m : ℤ) ^ 5 + 418 * (m : ℤ) ^ 6 + 12 * (m : ℤ) ^ 7) * r2_2
-      + (5365440 + 7100136 * (m : ℤ) + 3949434 * (m : ℤ) ^ 2 + 1200723 * (m : ℤ) ^ 3 + 215914 * (m : ℤ) ^ 4 + 22980 * (m : ℤ) ^ 5 + 1340 * (m : ℤ) ^ 6 + 33 * (m : ℤ) ^ 7) * r2_3
-      + (-1192320 - 1405584 * (m : ℤ) - 669324 * (m : ℤ) ^ 2 - 164960 * (m : ℤ) ^ 3 - 22216 * (m : ℤ) ^ 4 - 1552 * (m : ℤ) ^ 5 - 44 * (m : ℤ) ^ 6) * r2_4
-      + (1788480 + 2406456 * (m : ℤ) + 1355382 * (m : ℤ) ^ 2 + 414771 * (m : ℤ) ^ 3 + 74564 * (m : ℤ) ^ 4 + 7882 * (m : ℤ) ^ 5 + 454 * (m : ℤ) ^ 6 + 11 * (m : ℤ) ^ 7) * r2_5
-      + (-13685760 - 22230720 * (m : ℤ) - 15515352 * (m : ℤ) ^ 2 - 6077130 * (m : ℤ) ^ 3 - 1461292 * (m : ℤ) ^ 4 - 220936 * (m : ℤ) ^ 5 - 20516 * (m : ℤ) ^ 6 - 1070 * (m : ℤ) ^ 7 - 24 * (m : ℤ) ^ 8) * u3
-      + (11612160 + 17759808 * (m : ℤ) + 11652696 * (m : ℤ) ^ 2 + 4285498 * (m : ℤ) ^ 3 + 966250 * (m : ℤ) ^ 4 + 136742 * (m : ℤ) ^ 5 + 11858 * (m : ℤ) ^ 6 + 576 * (m : ℤ) ^ 7 + 12 * (m : ℤ) ^ 8) * v3
-      + (-3108240 - 4131444 * (m : ℤ) - 2291740 * (m : ℤ) ^ 2 - 688190 * (m : ℤ) ^ 3 - 120866 * (m : ℤ) ^ 4 - 12414 * (m : ℤ) ^ 5 - 690 * (m : ℤ) ^ 6 - 16 * (m : ℤ) ^ 7) * r3_2
-      + (669600 + 999600 * (m : ℤ) + 626726 * (m : ℤ) ^ 2 + 214013 * (m : ℤ) ^ 3 + 43024 * (m : ℤ) ^ 4 + 5098 * (m : ℤ) ^ 5 + 330 * (m : ℤ) ^ 6 + 9 * (m : ℤ) ^ 7) * r3_3
-      + (-129600 - 176400 * (m : ℤ) - 97776 * (m : ℤ) ^ 2 - 28196 * (m : ℤ) ^ 3 - 4452 * (m : ℤ) ^ 4 - 364 * (m : ℤ) ^ 5 - 12 * (m : ℤ) ^ 6) * r3_4
-      + (226800 + 341100 * (m : ℤ) + 215208 * (m : ℤ) ^ 2 + 73787 * (m : ℤ) ^ 3 + 14840 * (m : ℤ) ^ 4 + 1750 * (m : ℤ) ^ 5 + 112 * (m : ℤ) ^ 6 + 3 * (m : ℤ) ^ 7) * r3_5
-      + (9711360 + 14732112 * (m : ℤ) + 9553828 * (m : ℤ) ^ 2 + 3457872 * (m : ℤ) ^ 3 + 763320 * (m : ℤ) ^ 4 + 105096 * (m : ℤ) ^ 5 + 8796 * (m : ℤ) ^ 6 + 408 * (m : ℤ) ^ 7 + 8 * (m : ℤ) ^ 8) * u4
-      + (-14072400 - 21460260 * (m : ℤ) - 14062516 * (m : ℤ) ^ 2 - 5178692 * (m : ℤ) ^ 3 - 1173824 * (m : ℤ) ^ 4 - 167924 * (m : ℤ) ^ 5 - 14828 * (m : ℤ) ^ 6 - 740 * (m : ℤ) ^ 7 - 16 * (m : ℤ) ^ 8) * v4
-      + (1630800 + 2067060 * (m : ℤ) + 1082320 * (m : ℤ) ^ 2 + 302878 * (m : ℤ) ^ 3 + 48730 * (m : ℤ) ^ 4 + 4474 * (m : ℤ) ^ 5 + 214 * (m : ℤ) ^ 6 + 4 * (m : ℤ) ^ 7) * r4_2
-      + (-2420640 - 3229488 * (m : ℤ) - 1805222 * (m : ℤ) ^ 2 - 549405 * (m : ℤ) ^ 3 - 98570 * (m : ℤ) ^ 4 - 10452 * (m : ℤ) ^ 5 - 608 * (m : ℤ) ^ 6 - 15 * (m : ℤ) ^ 7) * r4_3
-      + (413280 + 502056 * (m : ℤ) + 247780 * (m : ℤ) ^ 2 + 63680 * (m : ℤ) ^ 3 + 9000 * (m : ℤ) ^ 4 + 664 * (m : ℤ) ^ 5 + 20 * (m : ℤ) ^ 6) * r4_4
-      + (-826560 - 1107432 * (m : ℤ) - 621074 * (m : ℤ) ^ 2 - 189305 * (m : ℤ) ^ 3 - 33920 * (m : ℤ) ^ 4 - 3578 * (m : ℤ) ^ 5 - 206 * (m : ℤ) ^ 6 - 5 * (m : ℤ) ^ 7) * r4_5
-      + (-928800 - 1323720 * (m : ℤ) - 795432 * (m : ℤ) ^ 2 - 261598 * (m : ℤ) ^ 3 - 50916 * (m : ℤ) ^ 4 - 5872 * (m : ℤ) ^ 5 - 372 * (m : ℤ) ^ 6 - 10 * (m : ℤ) ^ 7) * u5
-      + (4116960 + 6156792 * (m : ℤ) + 3952920 * (m : ℤ) ^ 2 + 1425638 * (m : ℤ) ^ 3 + 316438 * (m : ℤ) ^ 4 + 44342 * (m : ℤ) ^ 5 + 3838 * (m : ℤ) ^ 6 + 188 * (m : ℤ) ^ 7 + 4 * (m : ℤ) ^ 8) * v5
-      + (-185760 - 227592 * (m : ℤ) - 113568 * (m : ℤ) ^ 2 - 29606 * (m : ℤ) ^ 3 - 4262 * (m : ℤ) ^ 4 - 322 * (m : ℤ) ^ 5 - 10 * (m : ℤ) ^ 6) * r5_2
-      + (529200 + 701820 * (m : ℤ) + 389256 * (m : ℤ) ^ 2 + 117287 * (m : ℤ) ^ 3 + 20780 * (m : ℤ) ^ 4 + 2170 * (m : ℤ) ^ 5 + 124 * (m : ℤ) ^ 6 + 3 * (m : ℤ) ^ 7) * r5_3
-      + (-80640 - 98208 * (m : ℤ) - 48616 * (m : ℤ) ^ 2 - 12540 * (m : ℤ) ^ 3 - 1780 * (m : ℤ) ^ 4 - 132 * (m : ℤ) ^ 5 - 4 * (m : ℤ) ^ 6) * r5_4
-      + (181440 + 241128 * (m : ℤ) + 133938 * (m : ℤ) ^ 2 + 40369 * (m : ℤ) ^ 3 + 7140 * (m : ℤ) ^ 4 + 742 * (m : ℤ) ^ 5 + 42 * (m : ℤ) ^ 6 + (m : ℤ) ^ 7) * r5_5
+  push_cast
+  linear_combination (11 + (M : ℤ)) * f0_0 +
+      (-46 - 5 * (M : ℤ)) * f0_1 +
+      (11 + (M : ℤ)) * f0_2 +
+      (11 + (M : ℤ)) * f0_3 +
+      (13 + 3 * (M : ℤ)) * f0_4 +
+      (-46 - 5 * (M : ℤ)) * f0_5 +
+      (-46 - 5 * (M : ℤ)) * f0_6 +
+      (11 + (M : ℤ)) * f0_7 +
+      (22 + 2 * (M : ℤ)) * f0_8 +
+      (11 + (M : ℤ)) * f0_9 +
+      (80 + 11 * (M : ℤ)) * f0_10 +
+      (13 + 3 * (M : ℤ)) * f0_11 +
+      (13 + 3 * (M : ℤ)) * f0_12 +
+      (11 + (M : ℤ)) * f0_13 +
+      (-35 - 4 * (M : ℤ)) * f0_14 +
+      (33 + 3 * (M : ℤ)) * f0_15 +
+      (-70 - 8 * (M : ℤ)) * f0_16 +
+      (33 + 3 * (M : ℤ)) * f0_17 +
+      (-35 - 4 * (M : ℤ)) * f0_18 +
+      (11 + (M : ℤ)) * f0_19 +
+      (2 - 4 * (M : ℤ)) * f0_20 +
+      (80 + 11 * (M : ℤ)) * f0_21 +
+      (80 + 11 * (M : ℤ)) * f0_22 +
+      (11 + (M : ℤ)) * f0_23 +
+      (-24 - 3 * (M : ℤ)) * f0_24 +
+      (22 + 3 * (M : ℤ)) * f0_25 +
+      (-72 - 9 * (M : ℤ)) * f0_26 +
+      (22 + 4 * (M : ℤ)) * f0_27 +
+      (-72 - 9 * (M : ℤ)) * f0_28 +
+      (22 + 3 * (M : ℤ)) * f0_29 +
+      (-24 - 3 * (M : ℤ)) * f0_30 +
+      (11 + (M : ℤ)) * f0_31 +
+      (-12 - 6 * (M : ℤ)) * f0_32 +
+      (2 - 4 * (M : ℤ)) * f0_33 +
+      (2 - 4 * (M : ℤ)) * f0_34 +
+      (11 + (M : ℤ)) * f0_35 +
+      (-13 - 2 * (M : ℤ)) * f0_36 +
+      (9 + (M : ℤ)) * f0_37 +
+      (6 + 2 * (M : ℤ)) * f0_38 +
+      (-28 - 2 * (M : ℤ)) * f0_39 +
+      (38 + 8 * (M : ℤ)) * f0_40 +
+      (-28 - 2 * (M : ℤ)) * f0_41 +
+      (6 + 2 * (M : ℤ)) * f0_42 +
+      (9 + (M : ℤ)) * f0_43 +
+      (-13 - 2 * (M : ℤ)) * f0_44 +
+      (11 + (M : ℤ)) * f0_45 +
+      (-12 - 6 * (M : ℤ)) * f0_46 +
+      (-12 - 6 * (M : ℤ)) * f0_47 +
+      (11 + (M : ℤ)) * f0_48 +
+      (-2 - (M : ℤ)) * f0_49 +
+      (7) * f0_50 +
+      (2 + (M : ℤ)) * f0_51 +
+      (-11 - 3 * (M : ℤ)) * f0_52 +
+      (16 + 8 * (M : ℤ)) * f0_53 +
+      (-14 - 4 * (M : ℤ)) * f0_54 +
+      (16 + 8 * (M : ℤ)) * f0_55 +
+      (-11 - 3 * (M : ℤ)) * f0_56 +
+      (2 + (M : ℤ)) * f0_57 +
+      (7) * f0_58 +
+      (-2 - (M : ℤ)) * f0_59 +
+      (11 + (M : ℤ)) * f0_60 +
+      (11 + (M : ℤ)) * f0_61 +
+      (9) * f0_62 +
+      (16) * f0_63 +
+      (7) * f0_64 +
+      (-2 - 2 * (M : ℤ)) * f0_65 +
+      (-5) * f0_66 +
+      (-9 + (M : ℤ)) * f0_67 +
+      (-6) * f0_68 +
+      (-9 + (M : ℤ)) * f0_69 +
+      (-5) * f0_70 +
+      (-2 - 2 * (M : ℤ)) * f0_71 +
+      (7) * f0_72 +
+      (16) * f0_73 +
+      (9) * f0_74 +
+      (11 + (M : ℤ)) * f0_75 +
+      (11 + (M : ℤ)) * f0_76 +
+      (20 + (M : ℤ)) * f0_77 +
+      (36 + (M : ℤ)) * f0_78 +
+      (32) * f0_79 +
+      (21 - 2 * (M : ℤ)) * f0_80 +
+      (2) * i0_1 +
+      (3) * i0_2 +
+      (1) * i0_3 +
+      (-1) * i0_5 +
+      (1) * i0_7 +
+      (2) * i0_8 +
+      (1) * i0_9 +
+      (1) * i0_10
+
+end OMA.P026070
+
+theorem OMA.solution : type_of% @OMA.S_oeis_a026070.main := OMA.P026070.rec0
