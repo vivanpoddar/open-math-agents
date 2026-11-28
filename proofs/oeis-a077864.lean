@@ -1,228 +1,165 @@
 import OMAStatements.S_oeis_a077864
+import Mathlib
 
-namespace OMA.P077864
+open OMA.S_oeis_a077864 Polynomial
 
-open OMA.S_oeis_a077864 Finset Polynomial
+namespace OMA.P
 
-/-- The companion sequence, with the same recurrence. -/
-def b : ℕ → ℤ
-  | 0 => 0
-  | 1 => 1
-  | 2 => 1
-  | 3 => 2
-  | n + 4 => 2 * b (n + 3) + b (n + 2) - b (n + 1) - b n
-
-lemma a_rec (n : ℕ) : a (n + 4) = 2 * a (n + 3) + a (n + 2) - a (n + 1) - a n := by
-  rw [a]
-
-lemma b_rec (n : ℕ) : b (n + 4) = 2 * b (n + 3) + b (n + 2) - b (n + 1) - b n := by
-  rw [b]
-
-lemma link (n : ℕ) :
-    (a (n + 2) = a (n + 1) + b (n + 3) + a n ∧ b (n + 4) = b (n + 3) + b (n + 2) + a n)
-    ∧ (a (n + 3) = a (n + 2) + b (n + 4) + a (n + 1)
-      ∧ b (n + 5) = b (n + 4) + b (n + 3) + a (n + 1))
-    ∧ (a (n + 4) = a (n + 3) + b (n + 5) + a (n + 2)
-      ∧ b (n + 6) = b (n + 5) + b (n + 4) + a (n + 2))
-    ∧ (a (n + 5) = a (n + 4) + b (n + 6) + a (n + 3)
-      ∧ b (n + 7) = b (n + 6) + b (n + 5) + a (n + 3)) := by
-  induction n with
-  | zero => decide
-  | succ n ih =>
-    obtain ⟨⟨p0, q0⟩, ⟨p1, q1⟩, ⟨p2, q2⟩, ⟨p3, q3⟩⟩ := ih
-    have a4 : a (n + 4) = 2 * a (n + 3) + a (n + 2) - a (n + 1) - a n := a_rec n
-    have a5 : a (n + 5) = 2 * a (n + 4) + a (n + 3) - a (n + 2) - a (n + 1) := a_rec (n + 1)
-    have a6 : a (n + 6) = 2 * a (n + 5) + a (n + 4) - a (n + 3) - a (n + 2) := a_rec (n + 2)
-    have b6 : b (n + 6) = 2 * b (n + 5) + b (n + 4) - b (n + 3) - b (n + 2) := b_rec (n + 2)
-    have b7 : b (n + 7) = 2 * b (n + 6) + b (n + 5) - b (n + 4) - b (n + 3) := b_rec (n + 3)
-    have b8 : b (n + 8) = 2 * b (n + 7) + b (n + 6) - b (n + 5) - b (n + 4) := b_rec (n + 4)
-    refine ⟨⟨p1, q1⟩, ⟨p2, q2⟩, ⟨p3, q3⟩, ?_, ?_⟩
-    · show a (n + 6) = a (n + 5) + b (n + 7) + a (n + 4)
-      linarith
-    · show b (n + 8) = b (n + 7) + b (n + 6) + a (n + 4)
-      linarith
-
-lemma Tcongr {m m1 k k1 : ℕ} (h1 : m = m1) (h2 : k = k1) : T m k = T m1 k1 := by
-  subst h1; subst h2; rfl
-
-lemma hp (m : ℕ) : (1 + X + X ^ 2 : ℤ[X]) ^ (m + 1)
-    = (1 + X + X ^ 2) ^ m + (1 + X + X ^ 2) ^ m * X + (1 + X + X ^ 2) ^ m * X ^ 2 := by
-  ring
-
-lemma T00 : T 0 0 = 1 := by simp [T]
-
-lemma Tz (k : ℕ) : T 0 (k + 1) = 0 := by simp [T, coeff_one]
-
-lemma ts0 (m : ℕ) : T (m + 1) 0 = T m 0 := by
+lemma T_succ_two (m k : ℕ) : T (m + 1) (k + 2) = T m (k + 2) + T m (k + 1) + T m k := by
   unfold T
-  rw [hp m, coeff_add, coeff_add]
-  simp [mul_coeff_zero]
+  rw [pow_succ, mul_add, mul_add, mul_one, coeff_add, coeff_add, coeff_mul_X, coeff_mul_X_pow]
 
-lemma ts1 (m : ℕ) : T (m + 1) 1 = T m 1 + T m 0 := by
+lemma T_succ_one (m : ℕ) : T (m + 1) 1 = T m 1 + T m 0 := by
   unfold T
-  rw [hp m, coeff_add, coeff_add]
-  have h1 : (((1 + X + X ^ 2 : ℤ[X]) ^ m) * X).coeff 1 = ((1 + X + X ^ 2 : ℤ[X]) ^ m).coeff 0 :=
+  have h1 : coeff ((1 + X + X ^ 2 : ℤ[X]) ^ m * X) 1 = coeff ((1 + X + X ^ 2 : ℤ[X]) ^ m) 0 :=
     coeff_mul_X _ 0
-  have h2 : (((1 + X + X ^ 2 : ℤ[X]) ^ m) * X ^ 2).coeff 1 = 0 := by
-    rw [coeff_mul_X_pow']
-    simp
-  rw [h1, h2, add_zero]
+  have h2 : coeff ((1 + X + X ^ 2 : ℤ[X]) ^ m * X ^ 2) 1 = 0 := by
+    rw [coeff_mul_X_pow']; simp
+  rw [pow_succ, mul_add, mul_add, mul_one, coeff_add, coeff_add, h1, h2, add_zero]
 
-lemma ts (m k : ℕ) : T (m + 1) (k + 2) = T m (k + 2) + T m (k + 1) + T m k := by
+lemma T_succ_zero (m : ℕ) : T (m + 1) 0 = T m 0 := by
   unfold T
-  rw [hp m, coeff_add, coeff_add, coeff_mul_X_pow, coeff_mul_X]
+  have h1 : coeff ((1 + X + X ^ 2 : ℤ[X]) ^ m * X) 0 = 0 := coeff_mul_X_zero _
+  have h2 : coeff ((1 + X + X ^ 2 : ℤ[X]) ^ m * X ^ 2) 0 = 0 := by
+    rw [coeff_mul_X_pow']; simp
+  rw [pow_succ, mul_add, mul_add, mul_one, coeff_add, coeff_add, h1, h2, add_zero, add_zero]
 
-lemma ts2 (m k k1 k2 : ℕ) (h1 : k1 = k + 1) (h2 : k2 = k + 2) :
-    T (m + 1) k2 = T m k2 + T m k1 + T m k := by
-  subst h1; subst h2; exact ts m k
+lemma T_zero (k : ℕ) (hk : k ≠ 0) : T 0 k = 0 := by
+  unfold T
+  simp [coeff_one, hk]
 
-lemma Tbig (m : ℕ) : ∀ k : ℕ, 2 * m < k → T m k = 0 := by
-  induction m with
-  | zero =>
-    intro k hk
-    obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
-    exact Tz j
-  | succ m ih =>
-    intro k hk
-    obtain ⟨j, rfl⟩ : ∃ j, k = j + 2 := ⟨k - 2, by omega⟩
-    rw [ts, ih _ (by omega), ih _ (by omega), ih _ (by omega)]
-    simp
+lemma T_zero_zero : T 0 0 = 1 := by
+  unfold T
+  simp
 
-/-- Odd diagonal sums, over all j up to n. -/
-noncomputable def U (n : ℕ) : ℤ := ∑ j ∈ range (n + 1), T (n + 1 - j) (2 * j + 1)
+lemma T_big (m k : ℕ) (h : 2 * m < k) : T m k = 0 := by
+  unfold T
+  apply coeff_eq_zero_of_natDegree_lt
+  have h1 : (1 + X + X ^ 2 : ℤ[X]).natDegree ≤ 2 := by compute_degree
+  calc ((1 + X + X ^ 2 : ℤ[X]) ^ m).natDegree
+      ≤ m * (1 + X + X ^ 2 : ℤ[X]).natDegree := natDegree_pow_le
+    _ ≤ m * 2 := Nat.mul_le_mul_left m h1
+    _ < k := by omega
 
-/-- Even diagonal sums, over all j up to n. -/
-noncomputable def V (n : ℕ) : ℤ := ∑ j ∈ range (n + 1), T (n - j) (2 * j)
+lemma T_odd (m j : ℕ) :
+    T (m + 1) (2 * (j + 1) + 1) = T m (2 * (j + 1) + 1) + T m (2 * (j + 1)) + T m (2 * j + 1) := by
+  have h := T_succ_two m (2 * j + 1)
+  rw [show 2 * j + 1 + 2 = 2 * (j + 1) + 1 by ring, show 2 * j + 1 + 1 = 2 * (j + 1) by ring] at h
+  exact h
 
-lemma hE (n : ℕ) : U (n + 1) = T (n + 2) 1 + ∑ j ∈ range (n + 2), T (n + 1 - j) (2 * j + 3) := by
-  have hl : ∑ j ∈ range (n + 1 + 1), T (n + 1 + 1 - j) (2 * j + 1)
-      = ∑ j ∈ range (n + 1), T (n + 1 + 1 - (j + 1)) (2 * (j + 1) + 1)
-        + T (n + 1 + 1 - 0) (2 * 0 + 1) := sum_range_succ' _ _
-  have hr : ∑ j ∈ range (n + 2), T (n + 1 - j) (2 * j + 3)
-      = ∑ j ∈ range (n + 1), T (n + 1 - j) (2 * j + 3)
-        + T (n + 1 - (n + 1)) (2 * (n + 1) + 3) := sum_range_succ _ _
-  have hc : ∑ j ∈ range (n + 1), T (n + 1 + 1 - (j + 1)) (2 * (j + 1) + 1)
-      = ∑ j ∈ range (n + 1), T (n + 1 - j) (2 * j + 3) :=
-    sum_congr rfl (fun j _ => Tcongr (by omega) (by omega))
-  have z : T (n + 1 - (n + 1)) (2 * (n + 1) + 3) = 0 := Tbig _ _ (by omega)
-  have f0 : T (n + 1 + 1 - 0) (2 * 0 + 1) = T (n + 2) 1 := Tcongr (by omega) (by omega)
-  unfold U
-  rw [hl, hr, hc, z, f0]
+lemma T_even (m j : ℕ) :
+    T (m + 1) (2 * (j + 1)) = T m (2 * (j + 1)) + T m (2 * j + 1) + T m (2 * j) := by
+  have h := T_succ_two m (2 * j)
+  rw [show 2 * j + 2 = 2 * (j + 1) by ring] at h
+  exact h
+
+noncomputable def S (N : ℕ) : ℤ := ∑ p ∈ Finset.HasAntidiagonal.antidiagonal N, T p.1 (2 * p.2 + 1)
+noncomputable def E (N : ℕ) : ℤ := ∑ p ∈ Finset.HasAntidiagonal.antidiagonal N, T p.1 (2 * p.2)
+
+lemma S_split (N : ℕ) :
+    S (N + 1) = T (N + 1) 1 + ∑ p ∈ Finset.HasAntidiagonal.antidiagonal N, T p.1 (2 * (p.2 + 1) + 1) := by
+  unfold S
+  exact Finset.Nat.sum_antidiagonal_succ' (f := fun p : ℕ × ℕ => T p.1 (2 * p.2 + 1))
+
+lemma E_split (N : ℕ) :
+    E (N + 1) = T (N + 1) 0 + ∑ p ∈ Finset.HasAntidiagonal.antidiagonal N, T p.1 (2 * (p.2 + 1)) := by
+  unfold E
+  exact Finset.Nat.sum_antidiagonal_succ' (f := fun p : ℕ × ℕ => T p.1 (2 * p.2))
+
+lemma S_rec (N : ℕ) : S (N + 2) = S (N + 1) + E (N + 1) + S N := by
+  have h0 : S (N + 2) = T 0 (2 * (N + 2) + 1)
+      + ∑ p ∈ Finset.HasAntidiagonal.antidiagonal (N + 1), T (p.1 + 1) (2 * p.2 + 1) := by
+    unfold S
+    exact Finset.Nat.sum_antidiagonal_succ (f := fun p : ℕ × ℕ => T p.1 (2 * p.2 + 1))
+  have h1 : ∑ p ∈ Finset.HasAntidiagonal.antidiagonal (N + 1), T (p.1 + 1) (2 * p.2 + 1)
+      = T (N + 2) 1 + ∑ p ∈ Finset.HasAntidiagonal.antidiagonal N, T (p.1 + 1) (2 * (p.2 + 1) + 1) :=
+    Finset.Nat.sum_antidiagonal_succ' (f := fun p : ℕ × ℕ => T (p.1 + 1) (2 * p.2 + 1))
+  have h2 : ∑ p ∈ Finset.HasAntidiagonal.antidiagonal N, T (p.1 + 1) (2 * (p.2 + 1) + 1)
+      = ∑ p ∈ Finset.HasAntidiagonal.antidiagonal N, T p.1 (2 * (p.2 + 1) + 1)
+        + ∑ p ∈ Finset.HasAntidiagonal.antidiagonal N, T p.1 (2 * (p.2 + 1))
+        + ∑ p ∈ Finset.HasAntidiagonal.antidiagonal N, T p.1 (2 * p.2 + 1) := by
+    rw [← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
+    exact Finset.sum_congr rfl (fun p _ => T_odd p.1 p.2)
+  rw [h0, h1, h2, T_zero _ (by omega), T_succ_one, S_split, E_split]
+  unfold S
   ring
 
-lemma hA (n : ℕ) : V (n + 2) = T (n + 2) 0 + ∑ j ∈ range (n + 2), T (n + 1 - j) (2 * j + 2) := by
-  have hl : ∑ j ∈ range (n + 2 + 1), T (n + 2 - j) (2 * j)
-      = ∑ j ∈ range (n + 2), T (n + 2 - (j + 1)) (2 * (j + 1))
-        + T (n + 2 - 0) (2 * 0) := sum_range_succ' _ _
-  have hc : ∑ j ∈ range (n + 2), T (n + 2 - (j + 1)) (2 * (j + 1))
-      = ∑ j ∈ range (n + 2), T (n + 1 - j) (2 * j + 2) :=
-    sum_congr rfl (fun j _ => Tcongr (by omega) (by omega))
-  have f0 : T (n + 2 - 0) (2 * 0) = T (n + 2) 0 := Tcongr (by omega) (by omega)
-  unfold V
-  rw [hl, hc, f0]
+lemma E_rec (N : ℕ) : E (N + 2) = E (N + 1) + S N + E N := by
+  have h0 : E (N + 2) = T 0 (2 * (N + 2))
+      + ∑ p ∈ Finset.HasAntidiagonal.antidiagonal (N + 1), T (p.1 + 1) (2 * p.2) := by
+    unfold E
+    exact Finset.Nat.sum_antidiagonal_succ (f := fun p : ℕ × ℕ => T p.1 (2 * p.2))
+  have h1 : ∑ p ∈ Finset.HasAntidiagonal.antidiagonal (N + 1), T (p.1 + 1) (2 * p.2)
+      = T (N + 2) 0 + ∑ p ∈ Finset.HasAntidiagonal.antidiagonal N, T (p.1 + 1) (2 * (p.2 + 1)) :=
+    Finset.Nat.sum_antidiagonal_succ' (f := fun p : ℕ × ℕ => T (p.1 + 1) (2 * p.2))
+  have h2 : ∑ p ∈ Finset.HasAntidiagonal.antidiagonal N, T (p.1 + 1) (2 * (p.2 + 1))
+      = ∑ p ∈ Finset.HasAntidiagonal.antidiagonal N, T p.1 (2 * (p.2 + 1))
+        + ∑ p ∈ Finset.HasAntidiagonal.antidiagonal N, T p.1 (2 * p.2 + 1)
+        + ∑ p ∈ Finset.HasAntidiagonal.antidiagonal N, T p.1 (2 * p.2) := by
+    rw [← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
+    exact Finset.sum_congr rfl (fun p _ => T_even p.1 p.2)
+  rw [h0, h1, h2, T_zero _ (by omega), T_succ_zero, E_split]
+  unfold S E
   ring
 
-lemma hB (n : ℕ) : U n = ∑ j ∈ range (n + 2), T (n + 1 - j) (2 * j + 1) := by
-  have hr : ∑ j ∈ range (n + 2), T (n + 1 - j) (2 * j + 1)
-      = ∑ j ∈ range (n + 1), T (n + 1 - j) (2 * j + 1)
-        + T (n + 1 - (n + 1)) (2 * (n + 1) + 1) := sum_range_succ _ _
-  have z : T (n + 1 - (n + 1)) (2 * (n + 1) + 1) = 0 := Tbig _ _ (by omega)
-  unfold U
-  rw [hr, z, add_zero]
+lemma S_zero : S 0 = 0 := by
+  unfold S
+  simp [T_zero]
 
-lemma hC (n : ℕ) : V (n + 1) = ∑ j ∈ range (n + 2), T (n + 1 - j) (2 * j) := rfl
+lemma E_zero : E 0 = 1 := by
+  unfold E
+  simp [T_zero_zero]
 
-lemma R1 (n : ℕ) : U (n + 2) = U (n + 1) + V (n + 2) + U n := by
-  have hl : ∑ j ∈ range (n + 2 + 1), T (n + 2 + 1 - j) (2 * j + 1)
-      = ∑ j ∈ range (n + 2), T (n + 2 + 1 - (j + 1)) (2 * (j + 1) + 1)
-        + T (n + 2 + 1 - 0) (2 * 0 + 1) := sum_range_succ' _ _
-  have hc : ∑ j ∈ range (n + 2), T (n + 2 + 1 - (j + 1)) (2 * (j + 1) + 1)
-      = ∑ j ∈ range (n + 2), (T (n + 1 - j) (2 * j + 3) + T (n + 1 - j) (2 * j + 2)
-        + T (n + 1 - j) (2 * j + 1)) := by
-    refine sum_congr rfl (fun j hj => ?_)
-    have hj2 := mem_range.mp hj
-    exact (Tcongr (by omega) (by omega)).trans
-      (ts2 (n + 1 - j) (2 * j + 1) (2 * j + 2) (2 * j + 3) (by omega) (by omega))
-  have f0 : T (n + 2 + 1 - 0) (2 * 0 + 1) = T (n + 2) 1 + T (n + 2) 0 :=
-    (Tcongr (by omega) (by omega)).trans (ts1 (n + 2))
-  have h : U (n + 2) = ∑ j ∈ range (n + 2), (T (n + 1 - j) (2 * j + 3)
-      + T (n + 1 - j) (2 * j + 2) + T (n + 1 - j) (2 * j + 1))
-      + (T (n + 2) 1 + T (n + 2) 0) := by
-    unfold U
-    rw [hl, hc, f0]
-  rw [h, sum_add_distrib, sum_add_distrib, hE, hA, hB]
-  ring
+lemma S_one : S 1 = 1 := by
+  rw [S_split 0, T_succ_one, T_zero 1 (by omega), T_zero_zero]
+  simp [T_zero]
 
-lemma R2 (n : ℕ) : V (n + 3) = V (n + 2) + V (n + 1) + U n := by
-  have hl : ∑ j ∈ range (n + 3 + 1), T (n + 3 - j) (2 * j)
-      = ∑ j ∈ range (n + 3), T (n + 3 - (j + 1)) (2 * (j + 1))
-        + T (n + 3 - 0) (2 * 0) := sum_range_succ' _ _
-  have hs : ∑ j ∈ range (n + 3), T (n + 3 - (j + 1)) (2 * (j + 1))
-      = ∑ j ∈ range (n + 2), T (n + 3 - (j + 1)) (2 * (j + 1))
-        + T (n + 3 - (n + 2 + 1)) (2 * (n + 2 + 1)) := sum_range_succ _ _
-  have z : T (n + 3 - (n + 2 + 1)) (2 * (n + 2 + 1)) = 0 := Tbig _ _ (by omega)
-  have hc : ∑ j ∈ range (n + 2), T (n + 3 - (j + 1)) (2 * (j + 1))
-      = ∑ j ∈ range (n + 2), (T (n + 1 - j) (2 * j + 2) + T (n + 1 - j) (2 * j + 1)
-        + T (n + 1 - j) (2 * j)) := by
-    refine sum_congr rfl (fun j hj => ?_)
-    have hj2 := mem_range.mp hj
-    exact (Tcongr (by omega) (by omega)).trans
-      (ts2 (n + 1 - j) (2 * j) (2 * j + 1) (2 * j + 2) (by omega) (by omega))
-  have f0 : T (n + 3 - 0) (2 * 0) = T (n + 2) 0 :=
-    (Tcongr (by omega) (by omega)).trans (ts0 (n + 2))
-  have h : V (n + 3) = ∑ j ∈ range (n + 2), (T (n + 1 - j) (2 * j + 2)
-      + T (n + 1 - j) (2 * j + 1) + T (n + 1 - j) (2 * j)) + 0 + T (n + 2) 0 := by
-    unfold V
-    rw [hl, hs, hc, z, f0]
-  rw [h, sum_add_distrib, sum_add_distrib, hA, hC, hB]
-  ring
+lemma E_one : E 1 = 1 := by
+  rw [E_split 0, T_succ_zero, T_zero_zero]
+  simp [T_zero]
 
-lemma T10 : T 1 0 = 1 := by rw [ts0, T00]
+lemma S_pure (M : ℕ) : S (M + 4) = 2 * S (M + 3) + S (M + 2) - S (M + 1) - S M := by
+  have h1 : S (M + 4) = S (M + 3) + E (M + 3) + S (M + 2) := S_rec (M + 2)
+  have h2 : E (M + 3) = E (M + 2) + S (M + 1) + E (M + 1) := E_rec (M + 1)
+  have h3 : S (M + 3) = S (M + 2) + E (M + 2) + S (M + 1) := S_rec (M + 1)
+  have h4 : S (M + 2) = S (M + 1) + E (M + 1) + S M := S_rec M
+  linear_combination h1 + h2 - h3 - h4
 
-lemma T11 : T 1 1 = 1 := by rw [ts1, Tz, T00]; rfl
-
-lemma T12 : T 1 2 = 1 := by rw [ts 0 0, Tz, Tz, T00]; rfl
-
-lemma T20 : T 2 0 = 1 := by rw [ts0, T10]
-
-lemma T21 : T 2 1 = 2 := by rw [ts1, T11, T10]; rfl
-
-lemma T13 : T 1 3 = 0 := Tbig _ _ (by omega)
-
-lemma T02 : T 0 2 = 0 := Tbig _ _ (by omega)
-
-lemma T04 : T 0 4 = 0 := Tbig _ _ (by omega)
-
-lemma uv (n : ℕ) : U n = a n ∧ U (n + 1) = a (n + 1) ∧ V n = b (n + 1)
-    ∧ V (n + 1) = b (n + 2) ∧ V (n + 2) = b (n + 3) := by
+lemma a_eq_S (n : ℕ) :
+    a n = S (n + 1) ∧ a (n + 1) = S (n + 2) ∧ a (n + 2) = S (n + 3) ∧ a (n + 3) = S (n + 4) := by
   induction n with
   | zero =>
-    refine ⟨?_, ?_, ?_, ?_, ?_⟩
-    · simp [U, T11, a]
-    · simp [U, sum_range_succ, T21, T13, a]
-    · simp [V, T00, b]
-    · simp [V, sum_range_succ, T10, T02, b]
-    · simp [V, sum_range_succ, T20, T12, T04, b]
+    have s2 : S 2 = 2 := by rw [S_rec 0, S_one, E_one, S_zero]; norm_num
+    have e2 : E 2 = 2 := by rw [E_rec 0, E_one, S_zero, E_zero]; norm_num
+    have s3 : S 3 = 5 := by rw [S_rec 1, s2, e2, S_one]; norm_num
+    have e3 : E 3 = 4 := by rw [E_rec 1, e2, S_one, E_one]; norm_num
+    have s4 : S 4 = 11 := by rw [S_rec 2, s3, e3, s2]; norm_num
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · show (1 : ℤ) = S 1; rw [S_one]
+    · show (2 : ℤ) = S 2; rw [s2]
+    · show (5 : ℤ) = S 3; rw [s3]
+    · show (11 : ℤ) = S 4; rw [s4]
   | succ n ih =>
-    obtain ⟨h1, h2, h3, h4, h5⟩ := ih
-    obtain ⟨⟨p0, q0⟩, _⟩ := link n
-    have r1 := R1 n
-    have r2 := R2 n
-    refine ⟨h2, ?_, h4, h5, ?_⟩
-    · show U (n + 2) = a (n + 2)
-      linarith
-    · show V (n + 3) = b (n + 4)
-      linarith
+    obtain ⟨h0, h1, h2, h3⟩ := ih
+    refine ⟨h1, h2, h3, ?_⟩
+    have hp : S (n + 5) = 2 * S (n + 4) + S (n + 3) - S (n + 2) - S (n + 1) := S_pure (n + 1)
+    show 2 * a (n + 3) + a (n + 2) - a (n + 1) - a n = S (n + 5)
+    rw [hp, h0, h1, h2, h3]
 
-end OMA.P077864
+lemma sum_eq (n : ℕ) :
+    ∑ j ∈ Finset.range (n / 2 + 1), T (n + 1 - j) (2 * j + 1) = S (n + 1) := by
+  unfold S
+  rw [← Finset.Nat.sum_antidiagonal_swap, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
+  refine Finset.sum_subset (Finset.range_subset_range.2 (by omega)) ?_
+  intro j hj hj'
+  simp only [Finset.mem_range, not_lt] at hj hj'
+  show T (n + 1 - j) (2 * j + 1) = 0
+  exact T_big _ _ (by omega)
 
-open OMA.S_oeis_a077864 OMA.P077864 in
+end OMA.P
+
+open OMA.P in
 theorem OMA.solution : type_of% @OMA.S_oeis_a077864.main := by
   intro n
-  rw [← (uv n).1]
-  unfold U
-  symm
-  refine Finset.sum_subset (Finset.range_mono (by omega)) (fun j hj hnj => ?_)
-  have h1 := Finset.mem_range.mp hj
-  have h2 : ¬ j < n / 2 + 1 := fun h => hnj (Finset.mem_range.mpr h)
-  exact Tbig _ _ (by omega)
+  rw [sum_eq]
+  exact (a_eq_S n).1
