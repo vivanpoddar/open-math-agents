@@ -1,56 +1,66 @@
 import OMAStatements.S_oeis_a007901
+import Mathlib
 
-namespace OMA.S_oeis_a007901
+open OMA.S_oeis_a007901
 
-private theorem s_rec (k : ℕ) :
-    ((k : ℤ) + 2) * s (k + 2) = 2 * (2 * (k : ℤ) + 1) * s (k + 1) := by
-  have h := Nat.succ_mul_centralBinom_succ k
-  rw [← succ_mul_catalan_eq_centralBinom (k + 1),
-    ← succ_mul_catalan_eq_centralBinom k] at h
-  have hmul : (k + 1) * ((k + 2) * catalan (k + 1)) =
-      (k + 1) * (2 * (2 * k + 1) * catalan k) := by
-    calc
-      _ = (k + 1) * ((k + 1 + 1) * catalan (k + 1)) := rfl
-      _ = 2 * (2 * k + 1) * ((k + 1) * catalan k) := h
-      _ = _ := by ring
-  have hc := Nat.eq_of_mul_eq_mul_left (Nat.succ_pos k) hmul
-  have hz : ((k : ℤ) + 2) * (catalan (k + 1) : ℤ) =
-      2 * (2 * (k : ℤ) + 1) * (catalan k : ℤ) := by exact_mod_cast hc
-  simp only [s, if_neg (by omega : k + 2 ≠ 0), if_neg (by omega : k + 1 ≠ 0),
-    show k + 2 - 1 = k + 1 by omega, Nat.add_sub_cancel]
-  linear_combination -2 * hz
+namespace OMA.P
 
-private theorem e_of_large (m : ℕ) (hm : 4 ≤ m) :
-    e m = s m - 3 * s (m - 1) + s (m - 2) := by
-  simp [e, show 1 ≤ m by omega, show 2 ≤ m by omega,
-    show m ≠ 0 by omega, show m ≠ 1 by omega, show m ≠ 2 by omega, show m ≠ 3 by omega]
+lemma cat_rel (m : ℕ) :
+    ((m : ℤ) + 2) * (catalan (m + 1) : ℤ) = 2 * (2 * (m : ℤ) + 1) * (catalan m : ℤ) := by
+  have h1 : ((m : ℤ) + 1 + 1) * (catalan (m + 1) : ℤ) = ((m + 1).centralBinom : ℤ) := by
+    exact_mod_cast succ_mul_catalan_eq_centralBinom (m + 1)
+  have h2 : ((m : ℤ) + 1) * (catalan m : ℤ) = (m.centralBinom : ℤ) := by
+    exact_mod_cast succ_mul_catalan_eq_centralBinom m
+  have h3 : ((m : ℤ) + 1) * ((m + 1).centralBinom : ℤ) = 2 * (2 * (m : ℤ) + 1) * (m.centralBinom : ℤ) := by
+    exact_mod_cast Nat.succ_mul_centralBinom_succ m
+  have hm : ((m : ℤ) + 1) ≠ 0 := by positivity
+  apply mul_left_cancel₀ hm
+  linear_combination ((m : ℤ) + 1) * h1 + h3 - 2 * (2 * (m : ℤ) + 1) * h2
 
-private theorem e_rec (k : ℕ) :
-    ((k : ℤ) + 5) * (k : ℤ) * e (k + 5) =
-      2 * ((k : ℤ) + 2) * (2 * (k : ℤ) + 3) * e (k + 4) := by
-  have h₁ := s_rec (k + 3)
-  have h₂ := s_rec (k + 2)
-  have h₃ := s_rec (k + 1)
-  push_cast at h₁ h₂ h₃
-  rw [e_of_large (k + 5) (by omega), e_of_large (k + 4) (by omega)]
-  simp only [show k + 5 - 1 = k + 4 by omega, show k + 5 - 2 = k + 3 by omega,
-    show k + 4 - 1 = k + 3 by omega, show k + 4 - 2 = k + 2 by omega]
-  linear_combination (k : ℤ) * h₁ - 3 * ((k : ℤ) + 1) * h₂ + ((k : ℤ) + 2) * h₃
+lemma s_succ (m : ℕ) : s (m + 1) = -2 * (catalan m : ℤ) := by
+  unfold s
+  simp
 
-private theorem a_step (k : ℕ) :
-    a (k + 4) = e (k + 1) + 7 * a (k + 3) - 14 * a (k + 2) + 9 * a (k + 1) := by
-  rw [a]
+lemma e_big (m : ℕ) : e (m + 4)
+    = -2 * (catalan (m + 3) : ℤ) + 6 * (catalan (m + 2) : ℤ) - 2 * (catalan (m + 1) : ℤ) := by
+  have c1 : 1 ≤ m + 4 := by omega
+  have c2 : 2 ≤ m + 4 := by omega
+  have n0 : ¬ (m + 4 = 0) := by omega
+  have n1 : ¬ (m + 4 = 1) := by omega
+  have n2 : ¬ (m + 4 = 2) := by omega
+  have n3 : ¬ (m + 4 = 3) := by omega
+  unfold e
+  simp only [if_pos c1, if_pos c2, if_neg n0, if_neg n1, if_neg n2, if_neg n3]
+  rw [show m + 4 - 1 = (m + 2) + 1 by omega, show m + 4 - 2 = (m + 1) + 1 by omega,
+    show m + 4 = (m + 3) + 1 from rfl, s_succ, s_succ, s_succ]
+  ring
 
-end OMA.S_oeis_a007901
+end OMA.P
 
-open OMA.S_oeis_a007901 in
+open OMA.P in
 theorem OMA.solution : type_of% @OMA.S_oeis_a007901.main := by
   intro n hn
-  obtain ⟨k, rfl⟩ : ∃ k : ℕ, n = k + 8 := ⟨n - 8, by omega⟩
-  have h₁ := a_step (k + 4)
-  have h₂ := a_step (k + 3)
-  simp only [show k + 8 - 1 = k + 7 by omega, show k + 8 - 2 = k + 6 by omega,
-    show k + 8 - 3 = k + 5 by omega, show k + 8 - 4 = k + 4 by omega]
+  obtain ⟨N, rfl⟩ : ∃ N, n = N + 8 := ⟨n - 8, by omega⟩
+  have t1 : N + 8 - 1 = N + 7 := by omega
+  have t2 : N + 8 - 2 = N + 6 := by omega
+  have t3 : N + 8 - 3 = N + 5 := by omega
+  have t4 : N + 8 - 4 = N + 4 := by omega
+  rw [t1, t2, t3, t4]
+  have h8 : a (N + 8) = e (N + 5) + 7 * a (N + 7) - 14 * a (N + 6) + 9 * a (N + 5) := rfl
+  have h7 : a (N + 7) = e (N + 4) + 7 * a (N + 6) - 14 * a (N + 5) + 9 * a (N + 4) := rfl
+  have e5 := e_big (N + 1)
+  have e4 := e_big N
+  have r1 := cat_rel (N + 1)
+  have r2 := cat_rel (N + 2)
+  have r3 := cat_rel (N + 3)
+  have key : ((N : ℤ) + 5) * N * e (N + 5) - 2 * ((N : ℤ) + 2) * (2 * N + 3) * e (N + 4) = 0 := by
+    have hm : (((N : ℤ) + 3) * ((N : ℤ) + 4)) ≠ 0 := by positivity
+    apply mul_left_cancel₀ hm
+    rw [show N + 5 = N + 1 + 4 from rfl, e5, e4]
+    push_cast at r1 r2 r3 ⊢
+    linear_combination (-2 * (N : ℤ) ^ 3 - 14 * (N : ℤ) ^ 2 - 24 * (N : ℤ)) * r3
+      + (6 * (N : ℤ) ^ 3 + 48 * (N : ℤ) ^ 2 + 114 * (N : ℤ) + 72) * r2
+      + (-2 * (N : ℤ) ^ 3 - 18 * (N : ℤ) ^ 2 - 52 * (N : ℤ) - 48) * r1
+  rw [h8, h7]
   push_cast
-  linear_combination ((k : ℤ) + 5) * (k : ℤ) * h₁ -
-    2 * ((k : ℤ) + 2) * (2 * (k : ℤ) + 3) * h₂ + e_rec k
+  linear_combination key
