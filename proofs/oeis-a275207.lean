@@ -1,108 +1,492 @@
 import OMAStatements.S_oeis_a275207
 import Mathlib
 
-open OMA.S_oeis_a275207
+namespace OMA.P275207
+
 open PowerSeries
 
-namespace P275207
+set_option maxHeartbeats 1600000 in
+lemma dOfNat (m : ℕ) [m.AtLeastTwo] : derivative ℚ (ofNat(m) : PowerSeries ℚ) = 0 := by
+  rw [← Nat.cast_ofNat (R := PowerSeries ℚ)]
+  exact Derivation.map_natCast _ _
 
-theorem nC (n : ℕ) [n.AtLeastTwo] : (OfNat.ofNat n : PowerSeries ℚ) = C (OfNat.ofNat n : ℚ) :=
-  (map_ofNat C n).symm
+set_option maxHeartbeats 1600000 in
+lemma half (a : PowerSeries ℚ) (h : 2 * a = 0) : a = 0 := by
+  have h2 : (2 : PowerSeries ℚ) ≠ 0 := by
+    intro h
+    have h' := congrArg constantCoeff h
+    simp only [map_ofNat, map_zero] at h'
+    norm_num at h'
+  exact (mul_eq_zero.mp h).resolve_left h2
 
-theorem cXd (F : PowerSeries ℚ) (k : ℕ) : coeff k (X * d⁄dX ℚ F) = coeff k F * k := by
+set_option maxHeartbeats 1600000 in
+lemma mod_d0 (W U H a b a' b' : PowerSeries ℚ) (ha : derivative ℚ a = a') (hb : derivative ℚ b = b')
+    (e0 : H = a * W + b * U) :
+    derivative ℚ H = a' * W + a * derivative ℚ W + b' * U + b * derivative ℚ U := by
+  have h := congrArg (derivative ℚ) e0
+  simp only [map_add, Derivation.leibniz, smul_eq_mul] at h
+  rw [ha, hb] at h
+  linear_combination h
+
+set_option maxHeartbeats 1600000 in
+lemma mod_d (W U H K K' p q r s a b a' b' : PowerSeries ℚ) (hK : derivative ℚ K = K')
+    (ha : derivative ℚ a = a') (hb : derivative ℚ b = b')
+    (hW : K * derivative ℚ W = p * W + q * U) (hU : K * derivative ℚ U = r * W + s * U)
+    (e1 : K * derivative ℚ H = a * W + b * U) :
+    K * (K' * derivative ℚ H + K * derivative ℚ (derivative ℚ H))
+      = (a' * K + a * p + b * r) * W + (b' * K + a * q + b * s) * U := by
+  have h := congrArg (derivative ℚ) e1
+  simp only [map_add, Derivation.leibniz, smul_eq_mul] at h
+  rw [hK, ha, hb] at h
+  linear_combination K * h + a * hW + b * hU
+
+set_option maxHeartbeats 1600000 in
+lemma coeff_theta (F : PowerSeries ℚ) (k : ℕ) : coeff k (X * derivative ℚ F) = (k : ℚ) * coeff k F := by
   rcases k with _ | k
   · simp
-  · rw [coeff_succ_X_mul, coeff_derivative]; push_cast; ring
-
-theorem ne_of_cc (p : PowerSeries ℚ) (h : constantCoeff p ≠ 0) : p ≠ 0 := by
-  intro h0; rw [h0, map_zero] at h; exact h rfl
-
-set_option maxHeartbeats 4000000 in
-theorem ode (G W T : PowerSeries ℚ) (hG : 8 * X ^ 4 * G = (1 - X - T) ^ 2 + 2 * (1 - X ^ 2 - W)) (hW : W ^ 2 = 1 - 2 * X ^ 2 - 3 * X ^ 4) (hT : T ^ 2 = 1 - 2 * X - 3 * X ^ 2) (hT0 : constantCoeff T = 1) (hW0 : constantCoeff W = 1) :
-    (33804 * X ^ 8 + 88452 * X ^ 7 - 16596 * X ^ 6 - 13200 * X ^ 5 + 3516 * X ^ 4 - 13548 * X ^ 3 + 3372 * X ^ 2 - 1320 * X + 1152) * (G) + (33300 * X ^ 8 + 79458 * X ^ 7 - 8748 * X ^ 6 - 7910 * X ^ 5 + 320 * X ^ 4 - 22354 * X ^ 3 + 5948 * X ^ 2 + 2710 * X - 372) * (X * d⁄dX ℚ G) + (9909 * X ^ 8 + 20844 * X ^ 7 - 198 * X ^ 6 - 312 * X ^ 5 - 1140 * X ^ 4 - 9300 * X ^ 3 + 2502 * X ^ 2 + 1920 * X - 513) * (X * d⁄dX ℚ (X * d⁄dX ℚ G)) + (855 * X ^ 8 + 1614 * X ^ 7 + 198 * X ^ 6 + 206 * X ^ 5 - 272 * X ^ 4 - 1118 * X ^ 3 + 298 * X ^ 2 + 290 * X - 87) * (X * d⁄dX ℚ (X * d⁄dX ℚ (X * d⁄dX ℚ G))) = 5904 * X ^ 4 - 708 * X ^ 3 - 48 * X ^ 2 - 1140 * X + 1152 := by
-  have hG1 := congrArg (d⁄dX ℚ) hG
-  simp only [nC, Derivation.leibniz, Derivation.leibniz_pow, derivative_X, derivative_C, smul_eq_mul,
-    nsmul_eq_mul, map_add, map_sub, map_neg, Derivation.map_one_eq_zero, mul_one, mul_zero, add_zero,
-    zero_add, sub_zero, neg_zero, map_zero] at hG1
-  try simp only [map_ofNat] at hG1
-  try push_cast at hG1
-  have hG2 := congrArg (d⁄dX ℚ) hG1
-  simp only [nC, Derivation.leibniz, Derivation.leibniz_pow, derivative_X, derivative_C, smul_eq_mul,
-    nsmul_eq_mul, map_add, map_sub, map_neg, Derivation.map_one_eq_zero, mul_one, mul_zero, add_zero,
-    zero_add, sub_zero, neg_zero, map_zero] at hG2
-  try simp only [map_ofNat] at hG2
-  try push_cast at hG2
-  have hG3 := congrArg (d⁄dX ℚ) hG2
-  simp only [nC, Derivation.leibniz, Derivation.leibniz_pow, derivative_X, derivative_C, smul_eq_mul,
-    nsmul_eq_mul, map_add, map_sub, map_neg, Derivation.map_one_eq_zero, mul_one, mul_zero, add_zero,
-    zero_add, sub_zero, neg_zero, map_zero] at hG3
-  try simp only [map_ofNat] at hG3
-  try push_cast at hG3
-  have hW1 := congrArg (d⁄dX ℚ) hW
-  simp only [nC, Derivation.leibniz, Derivation.leibniz_pow, derivative_X, derivative_C, smul_eq_mul,
-    nsmul_eq_mul, map_add, map_sub, map_neg, Derivation.map_one_eq_zero, mul_one, mul_zero, add_zero,
-    zero_add, sub_zero, neg_zero, map_zero] at hW1
-  try simp only [map_ofNat] at hW1
-  try push_cast at hW1
-  have hW2 := congrArg (d⁄dX ℚ) hW1
-  simp only [nC, Derivation.leibniz, Derivation.leibniz_pow, derivative_X, derivative_C, smul_eq_mul,
-    nsmul_eq_mul, map_add, map_sub, map_neg, Derivation.map_one_eq_zero, mul_one, mul_zero, add_zero,
-    zero_add, sub_zero, neg_zero, map_zero] at hW2
-  try simp only [map_ofNat] at hW2
-  try push_cast at hW2
-  have hW3 := congrArg (d⁄dX ℚ) hW2
-  simp only [nC, Derivation.leibniz, Derivation.leibniz_pow, derivative_X, derivative_C, smul_eq_mul,
-    nsmul_eq_mul, map_add, map_sub, map_neg, Derivation.map_one_eq_zero, mul_one, mul_zero, add_zero,
-    zero_add, sub_zero, neg_zero, map_zero] at hW3
-  try simp only [map_ofNat] at hW3
-  try push_cast at hW3
-  have hT1 := congrArg (d⁄dX ℚ) hT
-  simp only [nC, Derivation.leibniz, Derivation.leibniz_pow, derivative_X, derivative_C, smul_eq_mul,
-    nsmul_eq_mul, map_add, map_sub, map_neg, Derivation.map_one_eq_zero, mul_one, mul_zero, add_zero,
-    zero_add, sub_zero, neg_zero, map_zero] at hT1
-  try simp only [map_ofNat] at hT1
-  try push_cast at hT1
-  have hT2 := congrArg (d⁄dX ℚ) hT1
-  simp only [nC, Derivation.leibniz, Derivation.leibniz_pow, derivative_X, derivative_C, smul_eq_mul,
-    nsmul_eq_mul, map_add, map_sub, map_neg, Derivation.map_one_eq_zero, mul_one, mul_zero, add_zero,
-    zero_add, sub_zero, neg_zero, map_zero] at hT2
-  try simp only [map_ofNat] at hT2
-  try push_cast at hT2
-  have hT3 := congrArg (d⁄dX ℚ) hT2
-  simp only [nC, Derivation.leibniz, Derivation.leibniz_pow, derivative_X, derivative_C, smul_eq_mul,
-    nsmul_eq_mul, map_add, map_sub, map_neg, Derivation.map_one_eq_zero, mul_one, mul_zero, add_zero,
-    zero_add, sub_zero, neg_zero, map_zero] at hT3
-  try simp only [map_ofNat] at hT3
-  try push_cast at hT3
-  have key : (X ^ 4 * (8)) ^ 4 * (X ^ 0 * (2 * W)) ^ 5 * (X ^ 0 * (2 * T)) ^ 5 * (X ^ 0 * (1)) ^ 9 * (855 * X ^ 11 * (d⁄dX ℚ (d⁄dX ℚ (d⁄dX ℚ G))) + 12474 * X ^ 10 * (d⁄dX ℚ (d⁄dX ℚ G)) + 1614 * X ^ 10 * (d⁄dX ℚ (d⁄dX ℚ (d⁄dX ℚ G))) + 44064 * X ^ 9 * (d⁄dX ℚ G) + 25686 * X ^ 9 * (d⁄dX ℚ (d⁄dX ℚ G)) + 198 * X ^ 9 * (d⁄dX ℚ (d⁄dX ℚ (d⁄dX ℚ G))) + 33804 * X ^ 8 * G + 101916 * X ^ 8 * (d⁄dX ℚ G) + 396 * X ^ 8 * (d⁄dX ℚ (d⁄dX ℚ G)) + 206 * X ^ 8 * (d⁄dX ℚ (d⁄dX ℚ (d⁄dX ℚ G))) + 88452 * X ^ 7 * G - 8748 * X ^ 7 * (d⁄dX ℚ G) + 306 * X ^ 7 * (d⁄dX ℚ (d⁄dX ℚ G)) - 272 * X ^ 7 * (d⁄dX ℚ (d⁄dX ℚ (d⁄dX ℚ G))) - 16596 * X ^ 6 * G - 8016 * X ^ 6 * (d⁄dX ℚ G) - 1956 * X ^ 6 * (d⁄dX ℚ (d⁄dX ℚ G)) - 1118 * X ^ 6 * (d⁄dX ℚ (d⁄dX ℚ (d⁄dX ℚ G))) - 13200 * X ^ 5 * G - 1092 * X ^ 5 * (d⁄dX ℚ G) - 12654 * X ^ 5 * (d⁄dX ℚ (d⁄dX ℚ G)) + 298 * X ^ 5 * (d⁄dX ℚ (d⁄dX ℚ (d⁄dX ℚ G))) + 3516 * X ^ 4 * G - 32772 * X ^ 4 * (d⁄dX ℚ G) + 3396 * X ^ 4 * (d⁄dX ℚ (d⁄dX ℚ G)) + 290 * X ^ 4 * (d⁄dX ℚ (d⁄dX ℚ (d⁄dX ℚ G))) - 5904 * X ^ 4 - 13548 * X ^ 3 * G + 8748 * X ^ 3 * (d⁄dX ℚ G) + 2790 * X ^ 3 * (d⁄dX ℚ (d⁄dX ℚ G)) - 87 * X ^ 3 * (d⁄dX ℚ (d⁄dX ℚ (d⁄dX ℚ G))) + 708 * X ^ 3 + 3372 * X ^ 2 * G + 4920 * X ^ 2 * (d⁄dX ℚ G) - 774 * X ^ 2 * (d⁄dX ℚ (d⁄dX ℚ G)) + 48 * X ^ 2 - 1320 * X * G - 972 * X * (d⁄dX ℚ G) + 1140 * X + 1152 * G - 1152) = 0 := by
-    linear_combination (-217857392640 * X ^ 33 * W - 266015342592 * X ^ 32 * W - 135300907008 * X ^ 31 * W * T ^ 2 - 90965016576 * X ^ 31 * W - 253275144192 * X ^ 30 * W * T ^ 2 - 290136784896 * X ^ 30 * W + 9852420096 * X ^ 29 * W * T ^ 2 + 570760888320 * X ^ 29 * W + 20893925376 * X ^ 28 * W * T ^ 5 - 97504985088 * X ^ 28 * W * T ^ 4 - 426032234496 * X ^ 28 * W * T ^ 2 + 345853919232 * X ^ 28 * W + 3906994176 * X ^ 27 * W * T ^ 5 + 15967715328 * X ^ 27 * W * T ^ 4 + 301801144320 * X ^ 27 * W * T ^ 2 + 241214423040 * X ^ 27 * W + 39919288320 * X ^ 26 * W * T ^ 5 - 133743771648 * X ^ 26 * W * T ^ 4 - 25593643008 * X ^ 26 * W * T ^ 2 + 257974861824 * X ^ 26 * W + 6455033856 * X ^ 25 * W * T ^ 5 + 15401484288 * X ^ 25 * W * T ^ 4 + 45336231936 * X ^ 25 * W * T ^ 2 - 363463704576 * X ^ 25 * W + 18062770176 * X ^ 24 * W * T ^ 5 + 3435134976 * X ^ 24 * W * T ^ 4 + 191159599104 * X ^ 24 * W * T ^ 2 - 237716373504 * X ^ 24 * W - 5718933504 * X ^ 23 * W * T ^ 5 + 1623195648 * X ^ 23 * W * T ^ 4 - 103010009088 * X ^ 23 * W * T ^ 2 - 41353740288 * X ^ 23 * W - 585105408 * X ^ 22 * W * T ^ 5 + 21403533312 * X ^ 22 * W * T ^ 4 + 15388901376 * X ^ 22 * W * T ^ 2 - 34904997888 * X ^ 22 * W - 10695475200 * X ^ 21 * W * T ^ 5 + 11576279040 * X ^ 21 * W * T ^ 4 + 7109345280 * X ^ 21 * W * T ^ 2 + 97467236352 * X ^ 21 * W - 1113587712 * X ^ 20 * W * T ^ 5 - 13023313920 * X ^ 20 * W * T ^ 4 - 31633440768 * X ^ 20 * W * T ^ 2 + 69080186880 * X ^ 20 * W + 1327497216 * X ^ 19 * W * T ^ 5 + 1497366528 * X ^ 19 * W * T ^ 4 + 1371537408 * X ^ 19 * W * T ^ 2 - 22196256768 * X ^ 19 * W - 2170552320 * X ^ 18 * W * T ^ 5 + 6606028800 * X ^ 18 * W * T ^ 4 - 377487360 * X ^ 18 * W * T ^ 2 - 19906166784 * X ^ 18 * W + 3032481792 * X ^ 17 * W * T ^ 5 - 6442450944 * X ^ 17 * W * T ^ 4 + 2126512128 * X ^ 17 * W * T ^ 2 + 66060288 * X ^ 17 * W - 396361728 * X ^ 16 * W * T ^ 5 + 792723456 * X ^ 16 * W * T ^ 4 + 2365587456 * X ^ 16 * W * T ^ 2 + 1824522240 * X ^ 16 * W - 723517440 * X ^ 15 * W * T ^ 5 + 1447034880 * X ^ 15 * W * T ^ 4 - 437256192 * X ^ 15 * W * T ^ 2 + 273678336 * X ^ 15 * W + 283115520 * X ^ 14 * W * T ^ 5 - 566231040 * X ^ 14 * W * T ^ 4 - 283115520 * X ^ 14 * W * T ^ 2) * hT + (217857392640 * X ^ 31 * W + 411253604352 * X ^ 30 * W + 207920037888 * X ^ 29 * W * T ^ 2 + 50451185664 * X ^ 29 * W + 432147529728 * X ^ 28 * W * T ^ 2 - 12060721152 * X ^ 28 * W + 193651015680 * X ^ 28 * T ^ 5 - 72619130880 * X ^ 27 * W ^ 3 + 45100302336 * X ^ 27 * W * T ^ 4 + 5605687296 * X ^ 27 * W * T ^ 2 - 368673030144 * X ^ 27 * W + 365558759424 * X ^ 27 * T ^ 5 - 137084534784 * X ^ 26 * W ^ 3 - 20893925376 * X ^ 26 * W * T ^ 5 + 181930033152 * X ^ 26 * W * T ^ 4 + 143652814848 * X ^ 26 * W * T ^ 2 - 677948424192 * X ^ 26 * W + 109395836928 * X ^ 26 * T ^ 5 - 69306679296 * X ^ 25 * W ^ 3 * T ^ 2 + 31595692032 * X ^ 25 * W ^ 3 - 17836277760 * X ^ 25 * W * T ^ 5 + 15684599808 * X ^ 25 * W * T ^ 4 - 139179589632 * X ^ 25 * W * T ^ 2 - 18930991104 * X ^ 25 * W + 168510357504 * X ^ 25 * T ^ 5 - 144049176576 * X ^ 24 * W ^ 3 * T ^ 2 + 95409930240 * X ^ 24 * W ^ 3 + 60133736448 * X ^ 24 * W ^ 2 * T ^ 5 - 6964641792 * X ^ 24 * W * T ^ 7 + 32501661696 * X ^ 24 * W * T ^ 6 - 21630025728 * X ^ 24 * W * T ^ 5 + 111321022464 * X ^ 24 * W * T ^ 4 - 384621871104 * X ^ 24 * W * T ^ 2 + 144445538304 * X ^ 24 * W + 39409680384 * X ^ 24 * T ^ 5 - 15033434112 * X ^ 23 * W ^ 3 * T ^ 4 + 44335890432 * X ^ 23 * W ^ 3 * T ^ 2 + 77620838400 * X ^ 23 * W ^ 3 + 140425297920 * X ^ 23 * W ^ 2 * T ^ 5 - 1302331392 * X ^ 23 * W * T ^ 7 - 5322571776 * X ^ 23 * W * T ^ 6 - 19874709504 * X ^ 23 * W * T ^ 5 - 16939745280 * X ^ 23 * W * T ^ 4 + 86576726016 * X ^ 23 * W * T ^ 2 + 161614921728 * X ^ 23 * W - 75195482112 * X ^ 23 * T ^ 5 + 6964641792 * X ^ 22 * W ^ 3 * T ^ 5 - 60643344384 * X ^ 22 * W ^ 3 * T ^ 4 + 48148512768 * X ^ 22 * W ^ 3 * T ^ 2 + 116681342976 * X ^ 22 * W ^ 3 - 17439916032 * X ^ 22 * W ^ 2 * T ^ 5 - 8663334912 * X ^ 22 * W * T ^ 7 + 22913482752 * X ^ 22 * W * T ^ 6 - 1604321280 * X ^ 22 * W * T ^ 5 - 63323504640 * X ^ 22 * W * T ^ 4 - 11607736320 * X ^ 22 * W * T ^ 2 + 243737296896 * X ^ 22 * W + 38201720832 * X ^ 22 * T ^ 5 + 5945425920 * X ^ 21 * W ^ 3 * T ^ 5 + 4794089472 * X ^ 21 * W ^ 3 * T ^ 4 - 6266290176 * X ^ 21 * W ^ 3 * T ^ 2 - 34904997888 * X ^ 21 * W ^ 3 - 19478347776 * X ^ 21 * W ^ 2 * T ^ 5 - 1283457024 * X ^ 21 * W * T ^ 7 - 1585446912 * X ^ 21 * W * T ^ 6 + 3133145088 * X ^ 21 * W * T ^ 5 + 2629828608 * X ^ 21 * W * T ^ 4 + 7725907968 * X ^ 21 * W * T ^ 2 - 35376857088 * X ^ 21 * W - 52143587328 * X ^ 21 * T ^ 5 - 4643094528 * X ^ 20 * W ^ 4 * T ^ 5 + 2321547264 * X ^ 20 * W ^ 3 * T ^ 7 - 10833887232 * X ^ 20 * W ^ 3 * T ^ 6 + 2566914048 * X ^ 20 * W ^ 3 * T ^ 5 + 3321888768 * X ^ 20 * W ^ 3 * T ^ 4 + 48091889664 * X ^ 20 * W ^ 3 * T ^ 2 - 94132764672 * X ^ 20 * W ^ 3 + 4227858432 * X ^ 20 * W ^ 2 * T ^ 5 - 2566914048 * X ^ 20 * W * T ^ 7 - 5586812928 * X ^ 20 * W * T ^ 6 + 4278190080 * X ^ 20 * W * T ^ 5 - 5737807872 * X ^ 20 * W * T ^ 4 + 75774296064 * X ^ 20 * W * T ^ 2 - 131107651584 * X ^ 20 * W + 16584278016 * X ^ 20 * T ^ 5 - 868220928 * X ^ 19 * W ^ 4 * T ^ 5 + 434110464 * X ^ 19 * W ^ 3 * T ^ 7 + 1774190592 * X ^ 19 * W ^ 3 * T ^ 6 + 2661285888 * X ^ 19 * W ^ 3 * T ^ 5 - 2560622592 * X ^ 19 * W ^ 3 * T ^ 4 - 9902751744 * X ^ 19 * W ^ 3 * T ^ 2 - 4728029184 * X ^ 19 * W ^ 3 - 24360517632 * X ^ 19 * W ^ 2 * T ^ 5 + 2327838720 * X ^ 19 * W * T ^ 7 - 1258291200 * X ^ 19 * W * T ^ 6 + 465567744 * X ^ 19 * W * T ^ 5 + 1632632832 * X ^ 19 * W * T ^ 4 - 14212399104 * X ^ 19 * W * T ^ 2 - 10525605888 * X ^ 19 * W - 7298088960 * X ^ 19 * T ^ 5 - 2680160256 * X ^ 18 * W ^ 4 * T ^ 5 + 1340080128 * X ^ 18 * W ^ 3 * T ^ 7 - 415236096 * X ^ 18 * W ^ 3 * T ^ 6 + 1145044992 * X ^ 18 * W ^ 3 * T ^ 5 - 1321205760 * X ^ 18 * W ^ 3 * T ^ 4 - 12142510080 * X ^ 18 * W ^ 3 * T ^ 2 + 20403191808 * X ^ 18 * W ^ 3 + 5460983808 * X ^ 18 * W ^ 2 * T ^ 5 - 981467136 * X ^ 18 * W * T ^ 7 + 4227858432 * X ^ 18 * W * T ^ 6 + 4661968896 * X ^ 18 * W * T ^ 5 - 9971957760 * X ^ 18 * W * T ^ 4 - 10726932480 * X ^ 18 * W * T ^ 2 + 22957522944 * X ^ 18 * W + 2189426688 * X ^ 18 * T ^ 5 - 276824064 * X ^ 17 * W ^ 4 * T ^ 5 + 138412032 * X ^ 17 * W ^ 3 * T ^ 7 - 654311424 * X ^ 17 * W ^ 3 * T ^ 6 - 836763648 * X ^ 17 * W ^ 3 * T ^ 5 + 2428502016 * X ^ 17 * W ^ 3 * T ^ 4 + 1937768448 * X ^ 17 * W ^ 3 * T ^ 2 + 3309305856 * X ^ 17 * W ^ 3 - 754974720 * X ^ 17 * W ^ 2 * T ^ 5 + 1585446912 * X ^ 17 * W * T ^ 7 - 3548381184 * X ^ 17 * W * T ^ 6 - 3416260608 * X ^ 17 * W * T ^ 5 + 8462008320 * X ^ 17 * W * T ^ 4 + 1648361472 * X ^ 17 * W * T ^ 2 + 3856662528 * X ^ 17 * W - 1472200704 * X ^ 16 * W ^ 4 * T ^ 5 + 736100352 * X ^ 16 * W ^ 3 * T ^ 7 - 1472200704 * X ^ 16 * W ^ 3 * T ^ 6 - 1333788672 * X ^ 16 * W ^ 3 * T ^ 5 + 3900702720 * X ^ 16 * W ^ 3 * T ^ 4 - 1132462080 * X ^ 16 * W ^ 3 * T ^ 2 - 1277165568 * X ^ 16 * W ^ 3 - 37748736 * X ^ 16 * W ^ 2 * T ^ 5 + 169869312 * X ^ 16 * W * T ^ 7 - 339738624 * X ^ 16 * W * T ^ 6 - 767557632 * X ^ 16 * W * T ^ 5 + 3334471680 * X ^ 16 * W * T ^ 4 - 1698693120 * X ^ 16 * W * T ^ 2 - 1277165568 * X ^ 16 * W + 1447034880 * X ^ 15 * W ^ 4 * T ^ 5 - 723517440 * X ^ 15 * W ^ 3 * T ^ 7 + 1447034880 * X ^ 15 * W ^ 3 * T ^ 6 + 1289748480 * X ^ 15 * W ^ 3 * T ^ 5 - 3016753152 * X ^ 15 * W ^ 3 * T ^ 4 + 144703488 * X ^ 15 * W ^ 3 * T ^ 2 - 273678336 * X ^ 15 * W ^ 3 - 723517440 * X ^ 15 * W * T ^ 7 + 1447034880 * X ^ 15 * W * T ^ 6 + 1289748480 * X ^ 15 * W * T ^ 5 - 3016753152 * X ^ 15 * W * T ^ 4 + 144703488 * X ^ 15 * W * T ^ 2 - 273678336 * X ^ 15 * W - 566231040 * X ^ 14 * W ^ 4 * T ^ 5 + 283115520 * X ^ 14 * W ^ 3 * T ^ 7 - 566231040 * X ^ 14 * W ^ 3 * T ^ 6 - 283115520 * X ^ 14 * W ^ 3 * T ^ 5 + 283115520 * X ^ 14 * W ^ 3 * T ^ 4 + 283115520 * X ^ 14 * W ^ 3 * T ^ 2 + 283115520 * X ^ 14 * W * T ^ 7 - 566231040 * X ^ 14 * W * T ^ 6 - 283115520 * X ^ 14 * W * T ^ 5 + 283115520 * X ^ 14 * W * T ^ 4 + 283115520 * X ^ 14 * W * T ^ 2) * hW + (2321547264 * X ^ 20 * W ^ 5 * T ^ 5 + 434110464 * X ^ 19 * W ^ 5 * T ^ 5 + 1340080128 * X ^ 18 * W ^ 5 * T ^ 5 + 138412032 * X ^ 17 * W ^ 5 * T ^ 5 + 736100352 * X ^ 16 * W ^ 5 * T ^ 5 - 723517440 * X ^ 15 * W ^ 5 * T ^ 5 + 283115520 * X ^ 14 * W ^ 5 * T ^ 5) * hG + (12103188480 * X ^ 26 * W ^ 5 - 4034396160 * X ^ 25 * W ^ 5 * T * (d⁄dX ℚ T) + 18813026304 * X ^ 25 * W ^ 5 + 1344798720 * X ^ 24 * W ^ 5 * T ^ 2 * (d⁄dX ℚ T) ^ 2 + 11551113216 * X ^ 24 * W ^ 5 * T ^ 2 - 4926210048 * X ^ 24 * W ^ 5 * T * (d⁄dX ℚ T) - 11536957440 * X ^ 24 * W ^ 5 - 2505572352 * X ^ 23 * W ^ 5 * T ^ 3 * (d⁄dX ℚ T) + 1193803776 * X ^ 23 * W ^ 5 * T ^ 2 * (d⁄dX ℚ T) ^ 2 + 20157825024 * X ^ 23 * W ^ 5 * T ^ 2 + 5487722496 * X ^ 23 * W ^ 5 * T * (d⁄dX ℚ T) - 12056002560 * X ^ 23 * W ^ 5 - 4690280448 * X ^ 22 * W ^ 5 * T ^ 3 * (d⁄dX ℚ T) - 2227175424 * X ^ 22 * W ^ 5 * T ^ 2 * (d⁄dX ℚ T) ^ 2 - 14108590080 * X ^ 22 * W ^ 5 * T ^ 2 + 2189426688 * X ^ 22 * W ^ 5 * T * (d⁄dX ℚ T) - 8918138880 * X ^ 22 * W ^ 5 - 2321547264 * X ^ 21 * W ^ 5 * T ^ 5 + 5416943616 * X ^ 21 * W ^ 5 * T ^ 4 + 4039114752 * X ^ 21 * W ^ 5 * T ^ 3 * (d⁄dX ℚ T) + 12582912 * X ^ 21 * W ^ 5 * T ^ 2 * (d⁄dX ℚ T) ^ 2 - 3321888768 * X ^ 21 * W ^ 5 * T ^ 2 + 2242904064 * X ^ 21 * W ^ 5 * T * (d⁄dX ℚ T) - 16474177536 * X ^ 21 * W ^ 5 - 3529506816 * X ^ 20 * W ^ 5 * T ^ 5 + 1434451968 * X ^ 20 * W ^ 5 * T ^ 4 - 226492416 * X ^ 20 * W ^ 5 * T ^ 3 * (d⁄dX ℚ T) - 751828992 * X ^ 20 * W ^ 5 * T ^ 2 * (d⁄dX ℚ T) ^ 2 + 2151677952 * X ^ 20 * W ^ 5 * T ^ 2 + 4743757824 * X ^ 20 * W ^ 5 * T * (d⁄dX ℚ T) + 11308892160 * X ^ 20 * W ^ 5 - 18874368 * X ^ 19 * W ^ 5 * T ^ 5 - 1258291200 * X ^ 19 * W ^ 5 * T ^ 4 - 1393557504 * X ^ 19 * W ^ 5 * T ^ 3 * (d⁄dX ℚ T) - 1330642944 * X ^ 19 * W ^ 5 * T ^ 2 * (d⁄dX ℚ T) ^ 2 - 8732540928 * X ^ 19 * W ^ 5 * T ^ 2 - 5350883328 * X ^ 19 * W ^ 5 * T * (d⁄dX ℚ T) + 11919163392 * X ^ 19 * W ^ 5 + 994050048 * X ^ 18 * W ^ 5 * T ^ 5 - 547356672 * X ^ 18 * W ^ 5 * T ^ 4 + 2044723200 * X ^ 18 * W ^ 5 * T ^ 3 * (d⁄dX ℚ T) + 2227175424 * X ^ 18 * W ^ 5 * T ^ 2 * (d⁄dX ℚ T) ^ 2 + 4561305600 * X ^ 18 * W ^ 5 * T ^ 2 - 2189426688 * X ^ 18 * W ^ 5 * T * (d⁄dX ℚ T) - 3185049600 * X ^ 18 * W ^ 5 - 924844032 * X ^ 17 * W ^ 5 * T ^ 5 + 2447376384 * X ^ 17 * W ^ 5 * T ^ 4 + 25165824 * X ^ 17 * W ^ 5 * T ^ 3 * (d⁄dX ℚ T) - 12582912 * X ^ 17 * W ^ 5 * T ^ 2 * (d⁄dX ℚ T) ^ 2 + 503316480 * X ^ 17 * W ^ 5 * T ^ 2 + 1791492096 * X ^ 17 * W ^ 5 * T * (d⁄dX ℚ T) - 2338848768 * X ^ 17 * W ^ 5 + 723517440 * X ^ 16 * W ^ 5 * T ^ 5 - 1195376640 * X ^ 16 * W ^ 5 * T ^ 4 - 188743680 * X ^ 16 * W ^ 5 * T ^ 3 * (d⁄dX ℚ T) - 592969728 * X ^ 16 * W ^ 5 * T ^ 2 * (d⁄dX ℚ T) ^ 2 - 490733568 * X ^ 16 * W ^ 5 * T ^ 2 + 182452224 * X ^ 16 * W ^ 5 * T * (d⁄dX ℚ T) + 228065280 * X ^ 16 * W ^ 5 - 283115520 * X ^ 15 * W ^ 5 * T ^ 5 - 440401920 * X ^ 15 * W ^ 5 * T ^ 4 - 366477312 * X ^ 15 * W ^ 5 * T ^ 3 * (d⁄dX ℚ T) + 136839168 * X ^ 15 * W ^ 5 * T ^ 2 * (d⁄dX ℚ T) ^ 2 + 352321536 * X ^ 15 * W ^ 5 * T ^ 2 - 136839168 * X ^ 15 * W ^ 5 * T * (d⁄dX ℚ T) + 136839168 * X ^ 15 * W ^ 5 + 283115520 * X ^ 14 * W ^ 5 * T ^ 4 + 141557760 * X ^ 14 * W ^ 5 * T ^ 3 * (d⁄dX ℚ T) - 141557760 * X ^ 14 * W ^ 5 * T ^ 2) * hT1 + (-1344798720 * X ^ 24 * W ^ 5 * T ^ 3 * (d⁄dX ℚ T) + 2505572352 * X ^ 23 * W ^ 5 * T ^ 4 - 1193803776 * X ^ 23 * W ^ 5 * T ^ 3 * (d⁄dX ℚ T) + 1160773632 * X ^ 22 * W ^ 5 * T ^ 5 + 4690280448 * X ^ 22 * W ^ 5 * T ^ 4 + 2227175424 * X ^ 22 * W ^ 5 * T ^ 3 * (d⁄dX ℚ T) + 3312451584 * X ^ 21 * W ^ 5 * T ^ 5 - 4039114752 * X ^ 21 * W ^ 5 * T ^ 4 - 12582912 * X ^ 21 * W ^ 5 * T ^ 3 * (d⁄dX ℚ T) - 1038090240 * X ^ 20 * W ^ 5 * T ^ 5 + 226492416 * X ^ 20 * W ^ 5 * T ^ 4 + 751828992 * X ^ 20 * W ^ 5 * T ^ 3 * (d⁄dX ℚ T) - 1135607808 * X ^ 19 * W ^ 5 * T ^ 5 + 1393557504 * X ^ 19 * W ^ 5 * T ^ 4 + 1330642944 * X ^ 19 * W ^ 5 * T ^ 3 * (d⁄dX ℚ T) + 685768704 * X ^ 18 * W ^ 5 * T ^ 5 - 2044723200 * X ^ 18 * W ^ 5 * T ^ 4 - 2227175424 * X ^ 18 * W ^ 5 * T ^ 3 * (d⁄dX ℚ T) + 399507456 * X ^ 17 * W ^ 5 * T ^ 5 - 25165824 * X ^ 17 * W ^ 5 * T ^ 4 + 12582912 * X ^ 17 * W ^ 5 * T ^ 3 * (d⁄dX ℚ T) - 94371840 * X ^ 16 * W ^ 5 * T ^ 5 + 188743680 * X ^ 16 * W ^ 5 * T ^ 4 + 592969728 * X ^ 16 * W ^ 5 * T ^ 3 * (d⁄dX ℚ T) - 361758720 * X ^ 15 * W ^ 5 * T ^ 5 + 366477312 * X ^ 15 * W ^ 5 * T ^ 4 - 136839168 * X ^ 15 * W ^ 5 * T ^ 3 * (d⁄dX ℚ T) + 141557760 * X ^ 14 * W ^ 5 * T ^ 5 - 141557760 * X ^ 14 * W ^ 5 * T ^ 4) * hT2 + (448266240 * X ^ 24 * W ^ 5 * T ^ 4 + 448266240 * X ^ 23 * W ^ 5 * T ^ 5 + 397934592 * X ^ 23 * W ^ 5 * T ^ 4 + 846200832 * X ^ 22 * W ^ 5 * T ^ 5 - 742391808 * X ^ 22 * W ^ 5 * T ^ 4 + 103809024 * X ^ 21 * W ^ 5 * T ^ 5 + 4194304 * X ^ 21 * W ^ 5 * T ^ 4 + 108003328 * X ^ 20 * W ^ 5 * T ^ 5 - 250609664 * X ^ 20 * W ^ 5 * T ^ 4 - 142606336 * X ^ 19 * W ^ 5 * T ^ 5 - 443547648 * X ^ 19 * W ^ 5 * T ^ 4 - 586153984 * X ^ 18 * W ^ 5 * T ^ 5 + 742391808 * X ^ 18 * W ^ 5 * T ^ 4 + 156237824 * X ^ 17 * W ^ 5 * T ^ 5 - 4194304 * X ^ 17 * W ^ 5 * T ^ 4 + 152043520 * X ^ 16 * W ^ 5 * T ^ 5 - 197656576 * X ^ 16 * W ^ 5 * T ^ 4 - 45613056 * X ^ 15 * W ^ 5 * T ^ 5 + 45613056 * X ^ 15 * W ^ 5 * T ^ 4) * hT3 + (-48412753920 * X ^ 29 * T ^ 5 - 91389689856 * X ^ 28 * T ^ 5 - 43486543872 * X ^ 27 * T ^ 5 + 8068792320 * X ^ 26 * W * (d⁄dX ℚ W) * T ^ 5 - 72590819328 * X ^ 26 * T ^ 5 - 31171018752 * X ^ 25 * W ^ 2 * T ^ 5 + 15231614976 * X ^ 25 * W * (d⁄dX ℚ W) * T ^ 5 + 2548039680 * X ^ 25 * T ^ 5 - 65569554432 * X ^ 24 * W ^ 2 * T ^ 5 + 4558159872 * X ^ 24 * W * (d⁄dX ℚ W) * T ^ 5 + 45373980672 * X ^ 24 * T ^ 5 - 1344798720 * X ^ 23 * W ^ 2 * (d⁄dX ℚ W) ^ 2 * T ^ 5 - 4388290560 * X ^ 23 * W ^ 2 * T ^ 5 + 7021264896 * X ^ 23 * W * (d⁄dX ℚ W) * T ^ 5 - 7851737088 * X ^ 23 * T ^ 5 + 1160773632 * X ^ 22 * W ^ 3 * (d⁄dX ℚ W) * T ^ 5 - 2538602496 * X ^ 22 * W ^ 2 * (d⁄dX ℚ W) ^ 2 * T ^ 5 - 10720641024 * X ^ 22 * W ^ 2 * T ^ 5 - 1944059904 * X ^ 22 * W * (d⁄dX ℚ W) * T ^ 5 + 24486346752 * X ^ 22 * T ^ 5 + 2321547264 * X ^ 21 * W ^ 4 * T ^ 5 + 3312451584 * X ^ 21 * W ^ 3 * (d⁄dX ℚ W) * T ^ 5 - 311427072 * X ^ 21 * W ^ 2 * (d⁄dX ℚ W) ^ 2 * T ^ 5 + 5039456256 * X ^ 21 * W ^ 2 * T ^ 5 - 9902751744 * X ^ 21 * W * (d⁄dX ℚ W) * T ^ 5 - 4611637248 * X ^ 21 * T ^ 5 + 3529506816 * X ^ 20 * W ^ 4 * T ^ 5 - 1038090240 * X ^ 20 * W ^ 3 * (d⁄dX ℚ W) * T ^ 5 - 324009984 * X ^ 20 * W ^ 2 * (d⁄dX ℚ W) ^ 2 * T ^ 5 + 30878466048 * X ^ 20 * W ^ 2 * T ^ 5 + 1956642816 * X ^ 20 * W * (d⁄dX ℚ W) * T ^ 5 - 3913285632 * X ^ 20 * T ^ 5 + 18874368 * X ^ 19 * W ^ 4 * T ^ 5 - 1135607808 * X ^ 19 * W ^ 3 * (d⁄dX ℚ W) * T ^ 5 + 427819008 * X ^ 19 * W ^ 2 * (d⁄dX ℚ W) ^ 2 * T ^ 5 - 8386510848 * X ^ 19 * W ^ 2 * T ^ 5 - 780140544 * X ^ 19 * W * (d⁄dX ℚ W) * T ^ 5 + 1409286144 * X ^ 19 * T ^ 5 - 994050048 * X ^ 18 * W ^ 4 * T ^ 5 + 685768704 * X ^ 18 * W ^ 3 * (d⁄dX ℚ W) * T ^ 5 + 1758461952 * X ^ 18 * W ^ 2 * (d⁄dX ℚ W) ^ 2 * T ^ 5 - 3321888768 * X ^ 18 * W ^ 2 * T ^ 5 + 116391936 * X ^ 18 * W * (d⁄dX ℚ W) * T ^ 5 - 1824522240 * X ^ 18 * T ^ 5 + 924844032 * X ^ 17 * W ^ 4 * T ^ 5 + 399507456 * X ^ 17 * W ^ 3 * (d⁄dX ℚ W) * T ^ 5 - 468713472 * X ^ 17 * W ^ 2 * (d⁄dX ℚ W) ^ 2 * T ^ 5 + 865075200 * X ^ 17 * W ^ 2 * T ^ 5 + 912261120 * X ^ 17 * W * (d⁄dX ℚ W) * T ^ 5 + 547356672 * X ^ 17 * T ^ 5 - 723517440 * X ^ 16 * W ^ 4 * T ^ 5 - 94371840 * X ^ 16 * W ^ 3 * (d⁄dX ℚ W) * T ^ 5 - 456130560 * X ^ 16 * W ^ 2 * (d⁄dX ℚ W) ^ 2 * T ^ 5 - 188743680 * X ^ 16 * W ^ 2 * T ^ 5 - 273678336 * X ^ 16 * W * (d⁄dX ℚ W) * T ^ 5 + 283115520 * X ^ 15 * W ^ 4 * T ^ 5 - 361758720 * X ^ 15 * W ^ 3 * (d⁄dX ℚ W) * T ^ 5 + 136839168 * X ^ 15 * W ^ 2 * (d⁄dX ℚ W) ^ 2 * T ^ 5 - 9437184 * X ^ 15 * W ^ 2 * T ^ 5 + 141557760 * X ^ 14 * W ^ 3 * (d⁄dX ℚ W) * T ^ 5) * hW1 + (1344798720 * X ^ 23 * W ^ 3 * (d⁄dX ℚ W) * T ^ 5 - 1160773632 * X ^ 22 * W ^ 4 * T ^ 5 + 2538602496 * X ^ 22 * W ^ 3 * (d⁄dX ℚ W) * T ^ 5 - 3312451584 * X ^ 21 * W ^ 4 * T ^ 5 + 311427072 * X ^ 21 * W ^ 3 * (d⁄dX ℚ W) * T ^ 5 + 1038090240 * X ^ 20 * W ^ 4 * T ^ 5 + 324009984 * X ^ 20 * W ^ 3 * (d⁄dX ℚ W) * T ^ 5 + 1135607808 * X ^ 19 * W ^ 4 * T ^ 5 - 427819008 * X ^ 19 * W ^ 3 * (d⁄dX ℚ W) * T ^ 5 - 685768704 * X ^ 18 * W ^ 4 * T ^ 5 - 1758461952 * X ^ 18 * W ^ 3 * (d⁄dX ℚ W) * T ^ 5 - 399507456 * X ^ 17 * W ^ 4 * T ^ 5 + 468713472 * X ^ 17 * W ^ 3 * (d⁄dX ℚ W) * T ^ 5 + 94371840 * X ^ 16 * W ^ 4 * T ^ 5 + 456130560 * X ^ 16 * W ^ 3 * (d⁄dX ℚ W) * T ^ 5 + 361758720 * X ^ 15 * W ^ 4 * T ^ 5 - 136839168 * X ^ 15 * W ^ 3 * (d⁄dX ℚ W) * T ^ 5 - 141557760 * X ^ 14 * W ^ 4 * T ^ 5) * hW2 + (-448266240 * X ^ 23 * W ^ 4 * T ^ 5 - 846200832 * X ^ 22 * W ^ 4 * T ^ 5 - 103809024 * X ^ 21 * W ^ 4 * T ^ 5 - 108003328 * X ^ 20 * W ^ 4 * T ^ 5 + 142606336 * X ^ 19 * W ^ 4 * T ^ 5 + 586153984 * X ^ 18 * W ^ 4 * T ^ 5 - 156237824 * X ^ 17 * W ^ 4 * T ^ 5 - 152043520 * X ^ 16 * W ^ 4 * T ^ 5 + 45613056 * X ^ 15 * W ^ 4 * T ^ 5) * hW3 + (-2321547264 * X ^ 21 * W ^ 5 * T ^ 5 - 3529506816 * X ^ 20 * W ^ 5 * T ^ 5 - 18874368 * X ^ 19 * W ^ 5 * T ^ 5 + 994050048 * X ^ 18 * W ^ 5 * T ^ 5 - 924844032 * X ^ 17 * W ^ 5 * T ^ 5 + 723517440 * X ^ 16 * W ^ 5 * T ^ 5 - 283115520 * X ^ 15 * W ^ 5 * T ^ 5) * hG1 + (1160773632 * X ^ 22 * W ^ 5 * T ^ 5 + 3312451584 * X ^ 21 * W ^ 5 * T ^ 5 - 1038090240 * X ^ 20 * W ^ 5 * T ^ 5 - 1135607808 * X ^ 19 * W ^ 5 * T ^ 5 + 685768704 * X ^ 18 * W ^ 5 * T ^ 5 + 399507456 * X ^ 17 * W ^ 5 * T ^ 5 - 94371840 * X ^ 16 * W ^ 5 * T ^ 5 - 361758720 * X ^ 15 * W ^ 5 * T ^ 5 + 141557760 * X ^ 14 * W ^ 5 * T ^ 5) * hG2 + (448266240 * X ^ 23 * W ^ 5 * T ^ 5 + 846200832 * X ^ 22 * W ^ 5 * T ^ 5 + 103809024 * X ^ 21 * W ^ 5 * T ^ 5 + 108003328 * X ^ 20 * W ^ 5 * T ^ 5 - 142606336 * X ^ 19 * W ^ 5 * T ^ 5 - 586153984 * X ^ 18 * W ^ 5 * T ^ 5 + 156237824 * X ^ 17 * W ^ 5 * T ^ 5 + 152043520 * X ^ 16 * W ^ 5 * T ^ 5 - 45613056 * X ^ 15 * W ^ 5 * T ^ 5) * hG3
-  have hf0 : (X ^ 4 * (8) : PowerSeries ℚ) ≠ 0 := mul_ne_zero (pow_ne_zero _ PowerSeries.X_ne_zero) (ne_of_cc _ (by simp [nC, constantCoeff_C]))
-  have hf1 : (X ^ 0 * (2 * W) : PowerSeries ℚ) ≠ 0 := ne_of_cc _ (by simp [nC, constantCoeff_C, hT0, hW0])
-  have hf2 : (X ^ 0 * (2 * T) : PowerSeries ℚ) ≠ 0 := ne_of_cc _ (by simp [nC, constantCoeff_C, hT0, hW0])
-  have hf3 : (X ^ 0 * (1) : PowerSeries ℚ) ≠ 0 := ne_of_cc _ (by simp [nC, constantCoeff_C, hT0, hW0])
-  have hE := (mul_eq_zero.mp key).resolve_left (mul_ne_zero (mul_ne_zero (mul_ne_zero (pow_ne_zero _ hf0) (pow_ne_zero _ hf1)) (pow_ne_zero _ hf2)) (pow_ne_zero _ hf3))
-  have th2 : X * d⁄dX ℚ (X * d⁄dX ℚ G) = 1 * X ^ 1 * (d⁄dX ℚ G) + 1 * X ^ 2 * (d⁄dX ℚ (d⁄dX ℚ G)) := by
-    simp only [Derivation.leibniz, derivative_X, smul_eq_mul, map_add, map_mul, nC, derivative_C]
-    try simp only [map_ofNat]
+  · rw [coeff_succ_X_mul, coeff_derivative]
+    push_cast
     ring
-  have th3 : X * d⁄dX ℚ (X * d⁄dX ℚ (X * d⁄dX ℚ G)) = 1 * X ^ 1 * (d⁄dX ℚ G) + 3 * X ^ 2 * (d⁄dX ℚ (d⁄dX ℚ G)) + 1 * X ^ 3 * (d⁄dX ℚ (d⁄dX ℚ (d⁄dX ℚ G))) := by
-    simp only [Derivation.leibniz, derivative_X, smul_eq_mul, th2, Derivation.map_one_eq_zero, map_add, map_mul, nC, derivative_C]
-    try simp only [map_ofNat]
-    ring
-  rw [th3, th2]
-  linear_combination hE
 
-end P275207
+set_option maxHeartbeats 1600000 in
+lemma theta2 (G : PowerSeries ℚ) : X * derivative ℚ (X * derivative ℚ G)
+    = X * derivative ℚ G + X ^ 2 * derivative ℚ (derivative ℚ G) := by
+  rw [Derivation.leibniz, derivative_X]
+  simp only [smul_eq_mul]
+  ring
+
+set_option maxHeartbeats 1600000 in
+lemma theta3 (G : PowerSeries ℚ) : X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G))
+    = X * derivative ℚ G + 3 * X ^ 2 * derivative ℚ (derivative ℚ G)
+      + X ^ 3 * derivative ℚ (derivative ℚ (derivative ℚ G)) := by
+  rw [theta2]
+  simp only [map_add, Derivation.leibniz, Derivation.leibniz_pow, derivative_X, smul_eq_mul, nsmul_eq_mul,
+    Derivation.map_one_eq_zero, mul_zero, add_zero]
+  push_cast
+  ring
+
+set_option maxHeartbeats 1600000 in
+lemma ord3_d (G z0 z0' z1 z1' z2 z2' z3 z3' v v' : PowerSeries ℚ) (h0 : derivative ℚ z0 = z0')
+    (h1 : derivative ℚ z1 = z1') (h2 : derivative ℚ z2 = z2') (h3 : derivative ℚ z3 = z3')
+    (hv : derivative ℚ v = v')
+    (h : z0 * G + z1 * derivative ℚ G + z2 * derivative ℚ (derivative ℚ G)
+      + z3 * derivative ℚ (derivative ℚ (derivative ℚ G)) = v) :
+    z0' * G + (z0 + z1') * derivative ℚ G + (z1 + z2') * derivative ℚ (derivative ℚ G)
+      + (z2 + z3') * derivative ℚ (derivative ℚ (derivative ℚ G))
+      + z3 * derivative ℚ (derivative ℚ (derivative ℚ (derivative ℚ G))) = v' := by
+  have h' := congrArg (derivative ℚ) h
+  simp only [map_add, Derivation.leibniz, smul_eq_mul] at h'
+  rw [h0, h1, h2, h3, hv] at h'
+  linear_combination h'
+
+set_option maxHeartbeats 1600000 in
+lemma dDF : derivative ℚ (1 - 2 * X - 3 * X ^ 2 : PowerSeries ℚ) = -2 - 6 * X := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero]
+  try push_cast
+  try ring
+
+set_option maxHeartbeats 1600000 in
+lemma dDK : derivative ℚ (1 - 2 * X ^ 2 - 3 * X ^ 4 : PowerSeries ℚ) = -4 * X - 12 * X ^ 3 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero]
+  try push_cast
+  try ring
+
+set_option maxHeartbeats 1600000 in
+lemma dM : derivative ℚ (2 - 4 * X - 10 * X ^ 2 + 8 * X ^ 3 + 6 * X ^ 4 + 12 * X ^ 5 + 18 * X ^ 6 : PowerSeries ℚ) = -4 - 20 * X + 24 * X ^ 2 + 24 * X ^ 3 + 60 * X ^ 4 + 108 * X ^ 5 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero]
+  try push_cast
+  try ring
+
+set_option maxHeartbeats 1600000 in
+lemma dal0 : derivative ℚ (-1 + X : PowerSeries ℚ) = 1 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero]
+  try push_cast
+  try ring
+
+set_option maxHeartbeats 1600000 in
+lemma dbe0 : derivative ℚ (-1 : PowerSeries ℚ) = 0 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero]
+  try push_cast
+  try ring
+
+set_option maxHeartbeats 1600000 in
+lemma da1 : derivative ℚ (4 - 20 * X ^ 2 + 12 * X ^ 4 + 36 * X ^ 6 : PowerSeries ℚ) = -40 * X + 48 * X ^ 3 + 216 * X ^ 5 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero]
+  try push_cast
+  try ring
+
+set_option maxHeartbeats 1600000 in
+lemma db1 : derivative ℚ (4 * X - 8 * X ^ 2 - 24 * X ^ 4 - 36 * X ^ 5 : PowerSeries ℚ) = 4 - 16 * X - 96 * X ^ 3 - 180 * X ^ 4 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero]
+  try push_cast
+  try ring
+
+set_option maxHeartbeats 1600000 in
+lemma dD : derivative ℚ (4 * X ^ 4 : PowerSeries ℚ) = 16 * X ^ 3 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero]
+  try push_cast
+  try ring
+
+set_option maxHeartbeats 1600000 in
+lemma dDp : derivative ℚ (16 * X ^ 3 : PowerSeries ℚ) = 48 * X ^ 2 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero]
+  try push_cast
+  try ring
+
+set_option maxHeartbeats 1600000 in
+lemma dP1 : derivative ℚ (2 - 2 * X - 2 * X ^ 2 : PowerSeries ℚ) = -2 - 4 * X := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero]
+  try push_cast
+  try ring
+
+set_option maxHeartbeats 1600000 in
+lemma dP1p : derivative ℚ (-2 - 4 * X : PowerSeries ℚ) = -4 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero]
+  try push_cast
+  try ring
+
+set_option maxHeartbeats 1600000 in
+lemma dx0 : derivative ℚ (48 * X ^ 2 - 144 * X ^ 3 - 264 * X ^ 4 + 600 * X ^ 5 + 272 * X ^ 6 + 48 * X ^ 7 - 384 * X ^ 8 - 480 * X ^ 9 - 576 * X ^ 10 + 864 * X ^ 11 + 2952 * X ^ 12 + 648 * X ^ 13 : PowerSeries ℚ) = 96 * X - 432 * X ^ 2 - 1056 * X ^ 3 + 3000 * X ^ 4 + 1632 * X ^ 5 + 336 * X ^ 6 - 3072 * X ^ 7 - 4320 * X ^ 8 - 5760 * X ^ 9 + 9504 * X ^ 10 + 35424 * X ^ 11 + 8424 * X ^ 12 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero]
+  try push_cast
+  try ring
+
+set_option maxHeartbeats 1600000 in
+lemma dx1 : derivative ℚ (32 * X ^ 3 - 96 * X ^ 4 - 168 * X ^ 5 + 376 * X ^ 6 + 496 * X ^ 7 - 144 * X ^ 8 - 1216 * X ^ 9 - 384 * X ^ 10 - 144 * X ^ 11 + 1008 * X ^ 12 + 2664 * X ^ 13 + 648 * X ^ 14 : PowerSeries ℚ) = 96 * X ^ 2 - 384 * X ^ 3 - 840 * X ^ 4 + 2256 * X ^ 5 + 3472 * X ^ 6 - 1152 * X ^ 7 - 10944 * X ^ 8 - 3840 * X ^ 9 - 1584 * X ^ 10 + 12096 * X ^ 11 + 34632 * X ^ 12 + 9072 * X ^ 13 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero]
+  try push_cast
+  try ring
+
+set_option maxHeartbeats 1600000 in
+lemma dx2 : derivative ℚ (4 * X ^ 4 - 12 * X ^ 5 - 20 * X ^ 6 + 44 * X ^ 7 + 88 * X ^ 8 - 40 * X ^ 9 - 248 * X ^ 10 - 24 * X ^ 11 + 36 * X ^ 12 + 180 * X ^ 13 + 396 * X ^ 14 + 108 * X ^ 15 : PowerSeries ℚ) = 16 * X ^ 3 - 60 * X ^ 4 - 120 * X ^ 5 + 308 * X ^ 6 + 704 * X ^ 7 - 360 * X ^ 8 - 2480 * X ^ 9 - 264 * X ^ 10 + 432 * X ^ 11 + 2340 * X ^ 12 + 5544 * X ^ 13 + 1620 * X ^ 14 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero]
+  try push_cast
+  try ring
+
+set_option maxHeartbeats 1600000 in
+lemma dx3 : derivative ℚ (0 : PowerSeries ℚ) = 0 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero]
+  try push_cast
+  try ring
+
+set_option maxHeartbeats 1600000 in
+lemma dx4 : derivative ℚ (48 * X ^ 2 - 64 * X ^ 3 - 144 * X ^ 4 + 96 * X ^ 5 - 112 * X ^ 6 + 144 * X ^ 8 + 288 * X ^ 9 : PowerSeries ℚ) = 96 * X - 192 * X ^ 2 - 576 * X ^ 3 + 480 * X ^ 4 - 672 * X ^ 5 + 1152 * X ^ 7 + 2592 * X ^ 8 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero]
+  try push_cast
+  try ring
+
+set_option maxHeartbeats 1600000 in
+lemma nz_cu : (16 - 32 * X - 80 * X ^ 2 + 64 * X ^ 3 + 48 * X ^ 4 + 96 * X ^ 5 + 144 * X ^ 6 : PowerSeries ℚ) ≠ 0 := by
+  intro h
+  have h' := congrArg constantCoeff h
+  simp only [map_add, map_sub, map_mul, map_pow, map_neg, map_ofNat, map_one, map_zero,
+    constantCoeff_X] at h'
+  norm_num at h'
+
+set_option maxHeartbeats 1600000 in
+lemma nz_c : (X ^ 0 * (16 - 32 * X - 80 * X ^ 2 + 64 * X ^ 3 + 48 * X ^ 4 + 96 * X ^ 5 + 144 * X ^ 6) : PowerSeries ℚ) ≠ 0 := mul_ne_zero (pow_ne_zero _ X_ne_zero) nz_cu
+
+set_option maxHeartbeats 1600000 in
+lemma nz_gu : (4 - 4 * X - 8 * X ^ 2 - 8 * X ^ 3 + 36 * X ^ 4 + 12 * X ^ 5 : PowerSeries ℚ) ≠ 0 := by
+  intro h
+  have h' := congrArg constantCoeff h
+  simp only [map_add, map_sub, map_mul, map_pow, map_neg, map_ofNat, map_one, map_zero,
+    constantCoeff_X] at h'
+  norm_num at h'
+
+set_option maxHeartbeats 1600000 in
+lemma nz_g : (X ^ 2 * (4 - 4 * X - 8 * X ^ 2 - 8 * X ^ 3 + 36 * X ^ 4 + 12 * X ^ 5) : PowerSeries ℚ) ≠ 0 := mul_ne_zero (pow_ne_zero _ X_ne_zero) nz_gu
+
+set_option maxHeartbeats 1600000 in
+lemma nz_cgu : (1024 : PowerSeries ℚ) ≠ 0 := by
+  intro h
+  have h' := congrArg constantCoeff h
+  simp only [map_add, map_sub, map_mul, map_pow, map_neg, map_ofNat, map_one, map_zero,
+    constantCoeff_X] at h'
+  norm_num at h'
+
+set_option maxHeartbeats 1600000 in
+lemma nz_cg : (X ^ 12 * (1024) : PowerSeries ℚ) ≠ 0 := mul_ne_zero (pow_ne_zero _ X_ne_zero) nz_cgu
+
+set_option maxHeartbeats 1600000 in
+lemma hF1 (T W G : PowerSeries ℚ) (hT : T ^ 2 = 1 - 2 * X - 3 * X ^ 2) (hW : W ^ 2 = 1 - 2 * X ^ 2 - 3 * X ^ 4) (hG : 8 * X ^ 4 * G = (1 - X - T) ^ 2 + 2 * (1 - X ^ 2 - W)) : 2 * (1 - 2 * X - 3 * X ^ 2) * derivative ℚ T = (-2 - 6 * X) * T := by
+  have hF' : T * T = 1 - 2 * X - 3 * X ^ 2 := by linear_combination hT
+  have h := congrArg (derivative ℚ) hF'
+  rw [Derivation.leibniz, dDF] at h
+  simp only [smul_eq_mul] at h
+  linear_combination T * h - 2 * derivative ℚ T * hT
+
+set_option maxHeartbeats 1600000 in
+lemma hK1 (T W G : PowerSeries ℚ) (hT : T ^ 2 = 1 - 2 * X - 3 * X ^ 2) (hW : W ^ 2 = 1 - 2 * X ^ 2 - 3 * X ^ 4) (hG : 8 * X ^ 4 * G = (1 - X - T) ^ 2 + 2 * (1 - X ^ 2 - W)) : 2 * (1 - 2 * X ^ 2 - 3 * X ^ 4) * derivative ℚ W = (-4 * X - 12 * X ^ 3) * W := by
+  have hK' : W * W = 1 - 2 * X ^ 2 - 3 * X ^ 4 := by linear_combination hW
+  have h := congrArg (derivative ℚ) hK'
+  rw [Derivation.leibniz, dDK] at h
+  simp only [smul_eq_mul] at h
+  linear_combination W * h - 2 * derivative ℚ W * hW
+
+set_option maxHeartbeats 1600000 in
+lemma hW1 (T W G : PowerSeries ℚ) (hT : T ^ 2 = 1 - 2 * X - 3 * X ^ 2) (hW : W ^ 2 = 1 - 2 * X ^ 2 - 3 * X ^ 4) (hG : 8 * X ^ 4 * G = (1 - X - T) ^ 2 + 2 * (1 - X ^ 2 - W)) : (2 - 4 * X - 10 * X ^ 2 + 8 * X ^ 3 + 6 * X ^ 4 + 12 * X ^ 5 + 18 * X ^ 6) * derivative ℚ T = (-2 - 6 * X + 4 * X ^ 2 + 12 * X ^ 3 + 6 * X ^ 4 + 18 * X ^ 5) * T + (0) * W := by
+  linear_combination (1 - 2 * X ^ 2 - 3 * X ^ 4) * hF1 T W G hT hW hG
+
+set_option maxHeartbeats 1600000 in
+lemma hU1 (T W G : PowerSeries ℚ) (hT : T ^ 2 = 1 - 2 * X - 3 * X ^ 2) (hW : W ^ 2 = 1 - 2 * X ^ 2 - 3 * X ^ 4) (hG : 8 * X ^ 4 * G = (1 - X - T) ^ 2 + 2 * (1 - X ^ 2 - W)) : (2 - 4 * X - 10 * X ^ 2 + 8 * X ^ 3 + 6 * X ^ 4 + 12 * X ^ 5 + 18 * X ^ 6) * derivative ℚ W = (0) * T + (-4 * X + 8 * X ^ 2 + 24 * X ^ 4 + 36 * X ^ 5) * W := by
+  linear_combination (1 - 2 * X - 3 * X ^ 2) * hK1 T W G hT hW hG
+
+set_option maxHeartbeats 1600000 in
+lemma e0 (T W G : PowerSeries ℚ) (hT : T ^ 2 = 1 - 2 * X - 3 * X ^ 2) (hW : W ^ 2 = 1 - 2 * X ^ 2 - 3 * X ^ 4) (hG : 8 * X ^ 4 * G = (1 - X - T) ^ 2 + 2 * (1 - X ^ 2 - W)) : ((4 * X ^ 4) * G - (2 - 2 * X - 2 * X ^ 2)) = (-1 + X) * T + (-1) * W := by
+  have hm : (X ^ 12 * (1024)) * (((4 * X ^ 4) * G - (2 - 2 * X - 2 * X ^ 2)) - ((-1 + X) * T + (-1) * W)) = 0 := by
+    linear_combination (512 * X ^ 12) * hG + (512 * X ^ 12) * hT + (0) * hW
+  have := (mul_eq_zero.mp hm).resolve_left nz_cg
+  linear_combination this
+
+set_option maxHeartbeats 1600000 in
+lemma e1 (T W G : PowerSeries ℚ) (hT : T ^ 2 = 1 - 2 * X - 3 * X ^ 2) (hW : W ^ 2 = 1 - 2 * X ^ 2 - 3 * X ^ 4) (hG : 8 * X ^ 4 * G = (1 - X - T) ^ 2 + 2 * (1 - X ^ 2 - W)) : (2 - 4 * X - 10 * X ^ 2 + 8 * X ^ 3 + 6 * X ^ 4 + 12 * X ^ 5 + 18 * X ^ 6) * derivative ℚ ((4 * X ^ 4) * G - (2 - 2 * X - 2 * X ^ 2)) = (4 - 20 * X ^ 2 + 12 * X ^ 4 + 36 * X ^ 6) * T + (4 * X - 8 * X ^ 2 - 24 * X ^ 4 - 36 * X ^ 5) * W := by
+  have h := mod_d0 T W ((4 * X ^ 4) * G - (2 - 2 * X - 2 * X ^ 2)) (-1 + X) (-1) (1) (0) dal0 dbe0 (e0 T W G hT hW hG)
+  linear_combination (2 - 4 * X - 10 * X ^ 2 + 8 * X ^ 3 + 6 * X ^ 4 + 12 * X ^ 5 + 18 * X ^ 6) * h + (-1 + X) * hW1 T W G hT hW hG + (-1) * hU1 T W G hT hW hG
+
+set_option maxHeartbeats 1600000 in
+lemma e2 (T W G : PowerSeries ℚ) (hT : T ^ 2 = 1 - 2 * X - 3 * X ^ 2) (hW : W ^ 2 = 1 - 2 * X ^ 2 - 3 * X ^ 4) (hG : 8 * X ^ 4 * G = (1 - X - T) ^ 2 + 2 * (1 - X ^ 2 - W)) : (2 - 4 * X - 10 * X ^ 2 + 8 * X ^ 3 + 6 * X ^ 4 + 12 * X ^ 5 + 18 * X ^ 6) * ((-4 - 20 * X + 24 * X ^ 2 + 24 * X ^ 3 + 60 * X ^ 4 + 108 * X ^ 5) * derivative ℚ ((4 * X ^ 4) * G - (2 - 2 * X - 2 * X ^ 2)) + (2 - 4 * X - 10 * X ^ 2 + 8 * X ^ 3 + 6 * X ^ 4 + 12 * X ^ 5 + 18 * X ^ 6) * derivative ℚ (derivative ℚ ((4 * X ^ 4) * G - (2 - 2 * X - 2 * X ^ 2))))
+    = (-8 - 104 * X + 216 * X ^ 2 + 664 * X ^ 3 - 592 * X ^ 4 - 528 * X ^ 5 - 1104 * X ^ 6 - 3024 * X ^ 7 + 2520 * X ^ 8 + 2808 * X ^ 9 + 2808 * X ^ 10 + 4536 * X ^ 11) * T + (8 - 48 * X + 8 * X ^ 2 + 64 * X ^ 3 - 144 * X ^ 4 + 1824 * X ^ 5 + 816 * X ^ 6 - 2880 * X ^ 7 - 2808 * X ^ 8 - 5616 * X ^ 9 - 4536 * X ^ 10) * W := by
+  have h := mod_d T W ((4 * X ^ 4) * G - (2 - 2 * X - 2 * X ^ 2)) (2 - 4 * X - 10 * X ^ 2 + 8 * X ^ 3 + 6 * X ^ 4 + 12 * X ^ 5 + 18 * X ^ 6) (-4 - 20 * X + 24 * X ^ 2 + 24 * X ^ 3 + 60 * X ^ 4 + 108 * X ^ 5) (-2 - 6 * X + 4 * X ^ 2 + 12 * X ^ 3 + 6 * X ^ 4 + 18 * X ^ 5) (0) (0) (-4 * X + 8 * X ^ 2 + 24 * X ^ 4 + 36 * X ^ 5)
+    (4 - 20 * X ^ 2 + 12 * X ^ 4 + 36 * X ^ 6) (4 * X - 8 * X ^ 2 - 24 * X ^ 4 - 36 * X ^ 5) (-40 * X + 48 * X ^ 3 + 216 * X ^ 5) (4 - 16 * X - 96 * X ^ 3 - 180 * X ^ 4) dM da1 db1 (hW1 T W G hT hW hG) (hU1 T W G hT hW hG) (e1 T W G hT hW hG)
+  linear_combination h
+
+set_option maxHeartbeats 1600000 in
+lemma ode2 (T W G : PowerSeries ℚ) (hT : T ^ 2 = 1 - 2 * X - 3 * X ^ 2) (hW : W ^ 2 = 1 - 2 * X ^ 2 - 3 * X ^ 4) (hG : 8 * X ^ 4 * G = (1 - X - T) ^ 2 + 2 * (1 - X ^ 2 - W)) : (1 - 3 * X - 5 * X ^ 2 + 11 * X ^ 3 + 22 * X ^ 4 - 10 * X ^ 5 - 62 * X ^ 6 - 6 * X ^ 7 + 9 * X ^ 8 + 45 * X ^ 9 + 99 * X ^ 10 + 27 * X ^ 11) * derivative ℚ (derivative ℚ ((4 * X ^ 4) * G - (2 - 2 * X - 2 * X ^ 2))) + (-2 * X + 6 * X ^ 2 - 52 * X ^ 3 + 44 * X ^ 4 + 192 * X ^ 5 - 48 * X ^ 6 - 108 * X ^ 7 - 108 * X ^ 8 - 126 * X ^ 9 - 54 * X ^ 10) * derivative ℚ ((4 * X ^ 4) * G - (2 - 2 * X - 2 * X ^ 2))
+    + (2 - 6 * X + 12 * X ^ 2 - 44 * X ^ 3 - 120 * X ^ 4 + 144 * X ^ 5 + 180 * X ^ 6 + 108 * X ^ 7 + 54 * X ^ 8 + 54 * X ^ 9) * ((4 * X ^ 4) * G - (2 - 2 * X - 2 * X ^ 2)) = 0 := by
+  have hm : (X ^ 0 * (16 - 32 * X - 80 * X ^ 2 + 64 * X ^ 3 + 48 * X ^ 4 + 96 * X ^ 5 + 144 * X ^ 6)) * ((1 - 3 * X - 5 * X ^ 2 + 11 * X ^ 3 + 22 * X ^ 4 - 10 * X ^ 5 - 62 * X ^ 6 - 6 * X ^ 7 + 9 * X ^ 8 + 45 * X ^ 9 + 99 * X ^ 10 + 27 * X ^ 11) * derivative ℚ (derivative ℚ ((4 * X ^ 4) * G - (2 - 2 * X - 2 * X ^ 2))) + (-2 * X + 6 * X ^ 2 - 52 * X ^ 3 + 44 * X ^ 4 + 192 * X ^ 5 - 48 * X ^ 6 - 108 * X ^ 7 - 108 * X ^ 8 - 126 * X ^ 9 - 54 * X ^ 10) * derivative ℚ ((4 * X ^ 4) * G - (2 - 2 * X - 2 * X ^ 2))
+      + (2 - 6 * X + 12 * X ^ 2 - 44 * X ^ 3 - 120 * X ^ 4 + 144 * X ^ 5 + 180 * X ^ 6 + 108 * X ^ 7 + 54 * X ^ 8 + 54 * X ^ 9) * ((4 * X ^ 4) * G - (2 - 2 * X - 2 * X ^ 2))) = 0 := by
+    linear_combination (32 - 160 * X + 224 * X ^ 2 - 480 * X ^ 3 - 1760 * X ^ 4 + 10336 * X ^ 5 + 5344 * X ^ 6 - 25056 * X ^ 7 - 16032 * X ^ 8 - 8928 * X ^ 9 + 6048 * X ^ 10 + 42336 * X ^ 11 + 42336 * X ^ 12 + 23328 * X ^ 13 + 12960 * X ^ 14 + 7776 * X ^ 15) * e0 T W G hT hW hG + (16 + 48 * X - 160 * X ^ 2 - 608 * X ^ 3 + 384 * X ^ 4 + 2496 * X ^ 5 + 96 * X ^ 6 - 672 * X ^ 7 - 2448 * X ^ 8 - 5616 * X ^ 9 - 1728 * X ^ 10) * e1 T W G hT hW hG + (4 - 4 * X - 8 * X ^ 2 - 8 * X ^ 3 + 36 * X ^ 4 + 12 * X ^ 5) * e2 T W G hT hW hG
+  exact (mul_eq_zero.mp hm).resolve_left nz_c
+
+set_option maxHeartbeats 1600000 in
+lemma dH_eq (G : PowerSeries ℚ) : derivative ℚ ((4 * X ^ 4) * G - (2 - 2 * X - 2 * X ^ 2))
+    = (16 * X ^ 3) * G + (4 * X ^ 4) * derivative ℚ G - (-2 - 4 * X) := by
+  simp only [map_add, map_sub, map_neg, map_zero, Derivation.leibniz, Derivation.leibniz_pow, derivative_X,
+    smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero, Nat.reduceSub, pow_one]
+  try push_cast
+  try ring
+
+set_option maxHeartbeats 1600000 in
+lemma ddH_eq (G : PowerSeries ℚ) : derivative ℚ (derivative ℚ ((4 * X ^ 4) * G - (2 - 2 * X - 2 * X ^ 2)))
+    = (48 * X ^ 2) * G + (32 * X ^ 3) * derivative ℚ G + (4 * X ^ 4) * derivative ℚ (derivative ℚ G) - (-4) := by
+  rw [dH_eq]
+  simp only [map_add, map_sub, map_neg, map_zero, Derivation.leibniz, Derivation.leibniz_pow, derivative_X,
+    smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero, Nat.reduceSub, pow_one]
+  try push_cast
+  try ring
+
+set_option maxHeartbeats 1600000 in
+lemma hZ (T W G : PowerSeries ℚ) (hT : T ^ 2 = 1 - 2 * X - 3 * X ^ 2) (hW : W ^ 2 = 1 - 2 * X ^ 2 - 3 * X ^ 4) (hG : 8 * X ^ 4 * G = (1 - X - T) ^ 2 + 2 * (1 - X ^ 2 - W)) : (48 * X ^ 2 - 144 * X ^ 3 - 264 * X ^ 4 + 600 * X ^ 5 + 272 * X ^ 6 + 48 * X ^ 7 - 384 * X ^ 8 - 480 * X ^ 9 - 576 * X ^ 10 + 864 * X ^ 11 + 2952 * X ^ 12 + 648 * X ^ 13) * G + (32 * X ^ 3 - 96 * X ^ 4 - 168 * X ^ 5 + 376 * X ^ 6 + 496 * X ^ 7 - 144 * X ^ 8 - 1216 * X ^ 9 - 384 * X ^ 10 - 144 * X ^ 11 + 1008 * X ^ 12 + 2664 * X ^ 13 + 648 * X ^ 14) * derivative ℚ G + (4 * X ^ 4 - 12 * X ^ 5 - 20 * X ^ 6 + 44 * X ^ 7 + 88 * X ^ 8 - 40 * X ^ 9 - 248 * X ^ 10 - 24 * X ^ 11 + 36 * X ^ 12 + 180 * X ^ 13 + 396 * X ^ 14 + 108 * X ^ 15) * derivative ℚ (derivative ℚ G) = 48 * X ^ 2 - 64 * X ^ 3 - 144 * X ^ 4 + 96 * X ^ 5 - 112 * X ^ 6 + 144 * X ^ 8 + 288 * X ^ 9 := by
+  have h := ode2 T W G hT hW hG
+  rw [ddH_eq, dH_eq] at h
+  linear_combination h
+
+set_option maxHeartbeats 1600000 in
+lemma hT3 (T W G : PowerSeries ℚ) (hT : T ^ 2 = 1 - 2 * X - 3 * X ^ 2) (hW : W ^ 2 = 1 - 2 * X ^ 2 - 3 * X ^ 4) (hG : 8 * X ^ 4 * G = (1 - X - T) ^ 2 + 2 * (1 - X ^ 2 - W)) : (1152 - 1320 * X + 3372 * X ^ 2 - 13548 * X ^ 3 + 3516 * X ^ 4 - 13200 * X ^ 5 - 16596 * X ^ 6 + 88452 * X ^ 7 + 33804 * X ^ 8) * G + (-972 * X + 4920 * X ^ 2 + 8748 * X ^ 3 - 32772 * X ^ 4 - 1092 * X ^ 5 - 8016 * X ^ 6 - 8748 * X ^ 7 + 101916 * X ^ 8 + 44064 * X ^ 9) * derivative ℚ G + (-774 * X ^ 2 + 2790 * X ^ 3 + 3396 * X ^ 4 - 12654 * X ^ 5 - 1956 * X ^ 6 + 306 * X ^ 7 + 396 * X ^ 8 + 25686 * X ^ 9 + 12474 * X ^ 10) * derivative ℚ (derivative ℚ G) + (-87 * X ^ 3 + 290 * X ^ 4 + 298 * X ^ 5 - 1118 * X ^ 6 - 272 * X ^ 7 + 206 * X ^ 8 + 198 * X ^ 9 + 1614 * X ^ 10 + 855 * X ^ 11) * derivative ℚ (derivative ℚ (derivative ℚ G)) - (1152 - 1140 * X - 48 * X ^ 2 - 708 * X ^ 3 + 5904 * X ^ 4) = 0 := by
+  have h0 := hZ T W G hT hW hG
+  have hp : (48 * X ^ 2 - 144 * X ^ 3 - 264 * X ^ 4 + 600 * X ^ 5 + 272 * X ^ 6 + 48 * X ^ 7 - 384 * X ^ 8 - 480 * X ^ 9 - 576 * X ^ 10 + 864 * X ^ 11 + 2952 * X ^ 12 + 648 * X ^ 13) * G + (32 * X ^ 3 - 96 * X ^ 4 - 168 * X ^ 5 + 376 * X ^ 6 + 496 * X ^ 7 - 144 * X ^ 8 - 1216 * X ^ 9 - 384 * X ^ 10 - 144 * X ^ 11 + 1008 * X ^ 12 + 2664 * X ^ 13 + 648 * X ^ 14) * derivative ℚ G + (4 * X ^ 4 - 12 * X ^ 5 - 20 * X ^ 6 + 44 * X ^ 7 + 88 * X ^ 8 - 40 * X ^ 9 - 248 * X ^ 10 - 24 * X ^ 11 + 36 * X ^ 12 + 180 * X ^ 13 + 396 * X ^ 14 + 108 * X ^ 15) * derivative ℚ (derivative ℚ G) + (0) * derivative ℚ (derivative ℚ (derivative ℚ G)) = 48 * X ^ 2 - 64 * X ^ 3 - 144 * X ^ 4 + 96 * X ^ 5 - 112 * X ^ 6 + 144 * X ^ 8 + 288 * X ^ 9 := by linear_combination h0
+  have h1 := ord3_d G (48 * X ^ 2 - 144 * X ^ 3 - 264 * X ^ 4 + 600 * X ^ 5 + 272 * X ^ 6 + 48 * X ^ 7 - 384 * X ^ 8 - 480 * X ^ 9 - 576 * X ^ 10 + 864 * X ^ 11 + 2952 * X ^ 12 + 648 * X ^ 13) (96 * X - 432 * X ^ 2 - 1056 * X ^ 3 + 3000 * X ^ 4 + 1632 * X ^ 5 + 336 * X ^ 6 - 3072 * X ^ 7 - 4320 * X ^ 8 - 5760 * X ^ 9 + 9504 * X ^ 10 + 35424 * X ^ 11 + 8424 * X ^ 12) (32 * X ^ 3 - 96 * X ^ 4 - 168 * X ^ 5 + 376 * X ^ 6 + 496 * X ^ 7 - 144 * X ^ 8 - 1216 * X ^ 9 - 384 * X ^ 10 - 144 * X ^ 11 + 1008 * X ^ 12 + 2664 * X ^ 13 + 648 * X ^ 14) (96 * X ^ 2 - 384 * X ^ 3 - 840 * X ^ 4 + 2256 * X ^ 5 + 3472 * X ^ 6 - 1152 * X ^ 7 - 10944 * X ^ 8 - 3840 * X ^ 9 - 1584 * X ^ 10 + 12096 * X ^ 11 + 34632 * X ^ 12 + 9072 * X ^ 13) (4 * X ^ 4 - 12 * X ^ 5 - 20 * X ^ 6 + 44 * X ^ 7 + 88 * X ^ 8 - 40 * X ^ 9 - 248 * X ^ 10 - 24 * X ^ 11 + 36 * X ^ 12 + 180 * X ^ 13 + 396 * X ^ 14 + 108 * X ^ 15) (16 * X ^ 3 - 60 * X ^ 4 - 120 * X ^ 5 + 308 * X ^ 6 + 704 * X ^ 7 - 360 * X ^ 8 - 2480 * X ^ 9 - 264 * X ^ 10 + 432 * X ^ 11 + 2340 * X ^ 12 + 5544 * X ^ 13 + 1620 * X ^ 14) (0) (0) (48 * X ^ 2 - 64 * X ^ 3 - 144 * X ^ 4 + 96 * X ^ 5 - 112 * X ^ 6 + 144 * X ^ 8 + 288 * X ^ 9) (96 * X - 192 * X ^ 2 - 576 * X ^ 3 + 480 * X ^ 4 - 672 * X ^ 5 + 1152 * X ^ 7 + 2592 * X ^ 8) dx0 dx1 dx2 dx3 dx4 hp
+  have hm : (X ^ 2 * (4 - 4 * X - 8 * X ^ 2 - 8 * X ^ 3 + 36 * X ^ 4 + 12 * X ^ 5)) * ((1152 - 1320 * X + 3372 * X ^ 2 - 13548 * X ^ 3 + 3516 * X ^ 4 - 13200 * X ^ 5 - 16596 * X ^ 6 + 88452 * X ^ 7 + 33804 * X ^ 8) * G + (-972 * X + 4920 * X ^ 2 + 8748 * X ^ 3 - 32772 * X ^ 4 - 1092 * X ^ 5 - 8016 * X ^ 6 - 8748 * X ^ 7 + 101916 * X ^ 8 + 44064 * X ^ 9) * derivative ℚ G + (-774 * X ^ 2 + 2790 * X ^ 3 + 3396 * X ^ 4 - 12654 * X ^ 5 - 1956 * X ^ 6 + 306 * X ^ 7 + 396 * X ^ 8 + 25686 * X ^ 9 + 12474 * X ^ 10) * derivative ℚ (derivative ℚ G) + (-87 * X ^ 3 + 290 * X ^ 4 + 298 * X ^ 5 - 1118 * X ^ 6 - 272 * X ^ 7 + 206 * X ^ 8 + 198 * X ^ 9 + 1614 * X ^ 10 + 855 * X ^ 11) * derivative ℚ (derivative ℚ (derivative ℚ G)) - (1152 - 1140 * X - 48 * X ^ 2 - 708 * X ^ 3 + 5904 * X ^ 4)) = 0 := by
+    linear_combination (270 - 411 * X - 609 * X ^ 2) * h0 + (-87 * X + 116 * X ^ 2 + 95 * X ^ 3) * h1
+  exact (mul_eq_zero.mp hm).resolve_left nz_g
+
+set_option maxHeartbeats 1600000 in
+lemma hTC (T W G : PowerSeries ℚ) (hT : T ^ 2 = 1 - 2 * X - 3 * X ^ 2) (hW : W ^ 2 = 1 - 2 * X ^ 2 - 3 * X ^ 4) (hG : 8 * X ^ 4 * G = (1 - X - T) ^ 2 + 2 * (1 - X ^ 2 - W)) : C (1152 : ℚ) * (X ^ 0 * (G)) + C (-1320 : ℚ) * (X ^ 1 * (G)) + C (3372 : ℚ) * (X ^ 2 * (G)) + C (-13548 : ℚ) * (X ^ 3 * (G)) + C (3516 : ℚ) * (X ^ 4 * (G)) + C (-13200 : ℚ) * (X ^ 5 * (G)) + C (-16596 : ℚ) * (X ^ 6 * (G)) + C (88452 : ℚ) * (X ^ 7 * (G)) + C (33804 : ℚ) * (X ^ 8 * (G)) + C (-372 : ℚ) * (X ^ 0 * (X * derivative ℚ G)) + C (2710 : ℚ) * (X ^ 1 * (X * derivative ℚ G)) + C (5948 : ℚ) * (X ^ 2 * (X * derivative ℚ G)) + C (-22354 : ℚ) * (X ^ 3 * (X * derivative ℚ G)) + C (320 : ℚ) * (X ^ 4 * (X * derivative ℚ G)) + C (-7910 : ℚ) * (X ^ 5 * (X * derivative ℚ G)) + C (-8748 : ℚ) * (X ^ 6 * (X * derivative ℚ G)) + C (79458 : ℚ) * (X ^ 7 * (X * derivative ℚ G)) + C (33300 : ℚ) * (X ^ 8 * (X * derivative ℚ G)) + C (-513 : ℚ) * (X ^ 0 * (X * derivative ℚ (X * derivative ℚ G))) + C (1920 : ℚ) * (X ^ 1 * (X * derivative ℚ (X * derivative ℚ G))) + C (2502 : ℚ) * (X ^ 2 * (X * derivative ℚ (X * derivative ℚ G))) + C (-9300 : ℚ) * (X ^ 3 * (X * derivative ℚ (X * derivative ℚ G))) + C (-1140 : ℚ) * (X ^ 4 * (X * derivative ℚ (X * derivative ℚ G))) + C (-312 : ℚ) * (X ^ 5 * (X * derivative ℚ (X * derivative ℚ G))) + C (-198 : ℚ) * (X ^ 6 * (X * derivative ℚ (X * derivative ℚ G))) + C (20844 : ℚ) * (X ^ 7 * (X * derivative ℚ (X * derivative ℚ G))) + C (9909 : ℚ) * (X ^ 8 * (X * derivative ℚ (X * derivative ℚ G))) + C (-87 : ℚ) * (X ^ 0 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) + C (290 : ℚ) * (X ^ 1 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) + C (298 : ℚ) * (X ^ 2 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) + C (-1118 : ℚ) * (X ^ 3 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) + C (-272 : ℚ) * (X ^ 4 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) + C (206 : ℚ) * (X ^ 5 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) + C (198 : ℚ) * (X ^ 6 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) + C (1614 : ℚ) * (X ^ 7 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) + C (855 : ℚ) * (X ^ 8 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) - (C (1152 : ℚ) * X ^ 0 + C (-1140 : ℚ) * X ^ 1 + C (-48 : ℚ) * X ^ 2 + C (-708 : ℚ) * X ^ 3 + C (5904 : ℚ) * X ^ 4) = 0 := by
+  have h := hT3 T W G hT hW hG
+  simp only [map_ofNat, map_neg, map_one, map_zero]
+  linear_combination h + (-513 + 1920 * X + 2502 * X ^ 2 - 9300 * X ^ 3 - 1140 * X ^ 4 - 312 * X ^ 5 - 198 * X ^ 6 + 20844 * X ^ 7 + 9909 * X ^ 8) * theta2 G + (-87 + 290 * X + 298 * X ^ 2 - 1118 * X ^ 3 - 272 * X ^ 4 + 206 * X ^ 5 + 198 * X ^ 6 + 1614 * X ^ 7 + 855 * X ^ 8) * theta3 G
+
+set_option maxHeartbeats 1600000 in
+lemma hrec (T W G : PowerSeries ℚ) (hT : T ^ 2 = 1 - 2 * X - 3 * X ^ 2) (hW : W ^ 2 = 1 - 2 * X ^ 2 - 3 * X ^ 4) (hG : 8 * X ^ 4 * G = (1 - X - T) ^ 2 + 2 * (1 - X ^ 2 - W)) (N : ℕ) : ((1152) * ((N : ℚ) + 8) ^ 0 + (-372) * ((N : ℚ) + 8) ^ 1 + (-513) * ((N : ℚ) + 8) ^ 2 + (-87) * ((N : ℚ) + 8) ^ 3) * coeff (N + 8) G + ((-2400) * ((N : ℚ) + 8) ^ 0 + (-260) * ((N : ℚ) + 8) ^ 1 + (1050) * ((N : ℚ) + 8) ^ 2 + (290) * ((N : ℚ) + 8) ^ 3) * coeff (N + 7) G + ((-900) * ((N : ℚ) + 8) ^ 0 + (-484) * ((N : ℚ) + 8) ^ 1 + (714) * ((N : ℚ) + 8) ^ 2 + (298) * ((N : ℚ) + 8) ^ 3) * coeff (N + 6) G + ((3260) * ((N : ℚ) + 8) ^ 1 + (762) * ((N : ℚ) + 8) ^ 2 + (-1118) * ((N : ℚ) + 8) ^ 3) * coeff (N + 5) G + ((1404) * ((N : ℚ) + 8) ^ 0 + (-3616) * ((N : ℚ) + 8) ^ 1 + (2124) * ((N : ℚ) + 8) ^ 2 + (-272) * ((N : ℚ) + 8) ^ 3) * coeff (N + 4) G + ((-7200) * ((N : ℚ) + 8) ^ 0 + (10660) * ((N : ℚ) + 8) ^ 1 + (-3402) * ((N : ℚ) + 8) ^ 2 + (206) * ((N : ℚ) + 8) ^ 3) * coeff (N + 3) G + ((-14004) * ((N : ℚ) + 8) ^ 0 + (15012) * ((N : ℚ) + 8) ^ 1 + (-3762) * ((N : ℚ) + 8) ^ 2 + (198) * ((N : ℚ) + 8) ^ 3) * coeff (N + 2) G + ((24900) * ((N : ℚ) + 8) ^ 1 + (-13050) * ((N : ℚ) + 8) ^ 2 + (1614) * ((N : ℚ) + 8) ^ 3) * coeff (N + 1) G + ((-36180) * ((N : ℚ) + 8) ^ 0 + (38916) * ((N : ℚ) + 8) ^ 1 + (-10611) * ((N : ℚ) + 8) ^ 2 + (855) * ((N : ℚ) + 8) ^ 3) * coeff (N + 0) G = 0 := by
+  have h := congrArg (coeff (N + 8)) (hTC T W G hT hW hG)
+  have e0_0 : coeff (N + 8) (X ^ 0 * (G)) = ((N : ℚ) + 8) ^ 0 * coeff (N + 8) G := by
+    rw [show N + 8 = N + 8 + 0 from rfl, coeff_X_pow_mul]
+    push_cast
+    ring
+  have e1_0 : coeff (N + 8) (X ^ 1 * (G)) = ((N : ℚ) + 7) ^ 0 * coeff (N + 7) G := by
+    rw [show N + 8 = N + 7 + 1 from rfl, coeff_X_pow_mul]
+    push_cast
+    ring
+  have e2_0 : coeff (N + 8) (X ^ 2 * (G)) = ((N : ℚ) + 6) ^ 0 * coeff (N + 6) G := by
+    rw [show N + 8 = N + 6 + 2 from rfl, coeff_X_pow_mul]
+    push_cast
+    ring
+  have e3_0 : coeff (N + 8) (X ^ 3 * (G)) = ((N : ℚ) + 5) ^ 0 * coeff (N + 5) G := by
+    rw [show N + 8 = N + 5 + 3 from rfl, coeff_X_pow_mul]
+    push_cast
+    ring
+  have e4_0 : coeff (N + 8) (X ^ 4 * (G)) = ((N : ℚ) + 4) ^ 0 * coeff (N + 4) G := by
+    rw [show N + 8 = N + 4 + 4 from rfl, coeff_X_pow_mul]
+    push_cast
+    ring
+  have e5_0 : coeff (N + 8) (X ^ 5 * (G)) = ((N : ℚ) + 3) ^ 0 * coeff (N + 3) G := by
+    rw [show N + 8 = N + 3 + 5 from rfl, coeff_X_pow_mul]
+    push_cast
+    ring
+  have e6_0 : coeff (N + 8) (X ^ 6 * (G)) = ((N : ℚ) + 2) ^ 0 * coeff (N + 2) G := by
+    rw [show N + 8 = N + 2 + 6 from rfl, coeff_X_pow_mul]
+    push_cast
+    ring
+  have e7_0 : coeff (N + 8) (X ^ 7 * (G)) = ((N : ℚ) + 1) ^ 0 * coeff (N + 1) G := by
+    rw [show N + 8 = N + 1 + 7 from rfl, coeff_X_pow_mul]
+    push_cast
+    ring
+  have e8_0 : coeff (N + 8) (X ^ 8 * (G)) = ((N : ℚ) + 0) ^ 0 * coeff (N + 0) G := by
+    rw [show N + 8 = N + 0 + 8 from rfl, coeff_X_pow_mul]
+    push_cast
+    ring
+  have e0_1 : coeff (N + 8) (X ^ 0 * (X * derivative ℚ G)) = ((N : ℚ) + 8) ^ 1 * coeff (N + 8) G := by
+    rw [show N + 8 = N + 8 + 0 from rfl, coeff_X_pow_mul, coeff_theta]
+    push_cast
+    ring
+  have e1_1 : coeff (N + 8) (X ^ 1 * (X * derivative ℚ G)) = ((N : ℚ) + 7) ^ 1 * coeff (N + 7) G := by
+    rw [show N + 8 = N + 7 + 1 from rfl, coeff_X_pow_mul, coeff_theta]
+    push_cast
+    ring
+  have e2_1 : coeff (N + 8) (X ^ 2 * (X * derivative ℚ G)) = ((N : ℚ) + 6) ^ 1 * coeff (N + 6) G := by
+    rw [show N + 8 = N + 6 + 2 from rfl, coeff_X_pow_mul, coeff_theta]
+    push_cast
+    ring
+  have e3_1 : coeff (N + 8) (X ^ 3 * (X * derivative ℚ G)) = ((N : ℚ) + 5) ^ 1 * coeff (N + 5) G := by
+    rw [show N + 8 = N + 5 + 3 from rfl, coeff_X_pow_mul, coeff_theta]
+    push_cast
+    ring
+  have e4_1 : coeff (N + 8) (X ^ 4 * (X * derivative ℚ G)) = ((N : ℚ) + 4) ^ 1 * coeff (N + 4) G := by
+    rw [show N + 8 = N + 4 + 4 from rfl, coeff_X_pow_mul, coeff_theta]
+    push_cast
+    ring
+  have e5_1 : coeff (N + 8) (X ^ 5 * (X * derivative ℚ G)) = ((N : ℚ) + 3) ^ 1 * coeff (N + 3) G := by
+    rw [show N + 8 = N + 3 + 5 from rfl, coeff_X_pow_mul, coeff_theta]
+    push_cast
+    ring
+  have e6_1 : coeff (N + 8) (X ^ 6 * (X * derivative ℚ G)) = ((N : ℚ) + 2) ^ 1 * coeff (N + 2) G := by
+    rw [show N + 8 = N + 2 + 6 from rfl, coeff_X_pow_mul, coeff_theta]
+    push_cast
+    ring
+  have e7_1 : coeff (N + 8) (X ^ 7 * (X * derivative ℚ G)) = ((N : ℚ) + 1) ^ 1 * coeff (N + 1) G := by
+    rw [show N + 8 = N + 1 + 7 from rfl, coeff_X_pow_mul, coeff_theta]
+    push_cast
+    ring
+  have e8_1 : coeff (N + 8) (X ^ 8 * (X * derivative ℚ G)) = ((N : ℚ) + 0) ^ 1 * coeff (N + 0) G := by
+    rw [show N + 8 = N + 0 + 8 from rfl, coeff_X_pow_mul, coeff_theta]
+    push_cast
+    ring
+  have e0_2 : coeff (N + 8) (X ^ 0 * (X * derivative ℚ (X * derivative ℚ G))) = ((N : ℚ) + 8) ^ 2 * coeff (N + 8) G := by
+    rw [show N + 8 = N + 8 + 0 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e1_2 : coeff (N + 8) (X ^ 1 * (X * derivative ℚ (X * derivative ℚ G))) = ((N : ℚ) + 7) ^ 2 * coeff (N + 7) G := by
+    rw [show N + 8 = N + 7 + 1 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e2_2 : coeff (N + 8) (X ^ 2 * (X * derivative ℚ (X * derivative ℚ G))) = ((N : ℚ) + 6) ^ 2 * coeff (N + 6) G := by
+    rw [show N + 8 = N + 6 + 2 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e3_2 : coeff (N + 8) (X ^ 3 * (X * derivative ℚ (X * derivative ℚ G))) = ((N : ℚ) + 5) ^ 2 * coeff (N + 5) G := by
+    rw [show N + 8 = N + 5 + 3 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e4_2 : coeff (N + 8) (X ^ 4 * (X * derivative ℚ (X * derivative ℚ G))) = ((N : ℚ) + 4) ^ 2 * coeff (N + 4) G := by
+    rw [show N + 8 = N + 4 + 4 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e5_2 : coeff (N + 8) (X ^ 5 * (X * derivative ℚ (X * derivative ℚ G))) = ((N : ℚ) + 3) ^ 2 * coeff (N + 3) G := by
+    rw [show N + 8 = N + 3 + 5 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e6_2 : coeff (N + 8) (X ^ 6 * (X * derivative ℚ (X * derivative ℚ G))) = ((N : ℚ) + 2) ^ 2 * coeff (N + 2) G := by
+    rw [show N + 8 = N + 2 + 6 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e7_2 : coeff (N + 8) (X ^ 7 * (X * derivative ℚ (X * derivative ℚ G))) = ((N : ℚ) + 1) ^ 2 * coeff (N + 1) G := by
+    rw [show N + 8 = N + 1 + 7 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e8_2 : coeff (N + 8) (X ^ 8 * (X * derivative ℚ (X * derivative ℚ G))) = ((N : ℚ) + 0) ^ 2 * coeff (N + 0) G := by
+    rw [show N + 8 = N + 0 + 8 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e0_3 : coeff (N + 8) (X ^ 0 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) = ((N : ℚ) + 8) ^ 3 * coeff (N + 8) G := by
+    rw [show N + 8 = N + 8 + 0 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e1_3 : coeff (N + 8) (X ^ 1 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) = ((N : ℚ) + 7) ^ 3 * coeff (N + 7) G := by
+    rw [show N + 8 = N + 7 + 1 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e2_3 : coeff (N + 8) (X ^ 2 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) = ((N : ℚ) + 6) ^ 3 * coeff (N + 6) G := by
+    rw [show N + 8 = N + 6 + 2 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e3_3 : coeff (N + 8) (X ^ 3 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) = ((N : ℚ) + 5) ^ 3 * coeff (N + 5) G := by
+    rw [show N + 8 = N + 5 + 3 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e4_3 : coeff (N + 8) (X ^ 4 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) = ((N : ℚ) + 4) ^ 3 * coeff (N + 4) G := by
+    rw [show N + 8 = N + 4 + 4 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e5_3 : coeff (N + 8) (X ^ 5 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) = ((N : ℚ) + 3) ^ 3 * coeff (N + 3) G := by
+    rw [show N + 8 = N + 3 + 5 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e6_3 : coeff (N + 8) (X ^ 6 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) = ((N : ℚ) + 2) ^ 3 * coeff (N + 2) G := by
+    rw [show N + 8 = N + 2 + 6 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e7_3 : coeff (N + 8) (X ^ 7 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) = ((N : ℚ) + 1) ^ 3 * coeff (N + 1) G := by
+    rw [show N + 8 = N + 1 + 7 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e8_3 : coeff (N + 8) (X ^ 8 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) = ((N : ℚ) + 0) ^ 3 * coeff (N + 0) G := by
+    rw [show N + 8 = N + 0 + 8 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have s0 : coeff (N + 8) (X ^ 0 : PowerSeries ℚ) = 0 := by
+    rw [coeff_X_pow, if_neg (by omega)]
+  have s1 : coeff (N + 8) (X ^ 1 : PowerSeries ℚ) = 0 := by
+    rw [coeff_X_pow, if_neg (by omega)]
+  have s2 : coeff (N + 8) (X ^ 2 : PowerSeries ℚ) = 0 := by
+    rw [coeff_X_pow, if_neg (by omega)]
+  have s3 : coeff (N + 8) (X ^ 3 : PowerSeries ℚ) = 0 := by
+    rw [coeff_X_pow, if_neg (by omega)]
+  have s4 : coeff (N + 8) (X ^ 4 : PowerSeries ℚ) = 0 := by
+    rw [coeff_X_pow, if_neg (by omega)]
+  simp only [map_add, map_sub, coeff_C_mul, e0_0, e1_0, e2_0, e3_0, e4_0, e5_0, e6_0, e7_0, e8_0, e0_1, e1_1, e2_1, e3_1, e4_1, e5_1, e6_1, e7_1, e8_1, e0_2, e1_2, e2_2, e3_2, e4_2, e5_2, e6_2, e7_2, e8_2, e0_3, e1_3, e2_3, e3_3, e4_3, e5_3, e6_3, e7_3, e8_3, s0, s1, s2, s3, s4, map_zero, mul_zero, sub_zero, add_zero] at h
+  linear_combination h
+
+end OMA.P275207
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a275207.main := by
-  intro T W G hT hT0 hW hW0 hG hG0 n hn
-  rw [coeff_zero_eq_constantCoeff_apply] at hT0 hW0
-  have e := congrArg (coeff n) (P275207.ode G W T hG hW hT hT0 hW0)
-  obtain ⟨k, rfl⟩ : ∃ k, n = k + 8 := ⟨n - 8, by omega⟩
-  simp only [show k + 8 - 1 = k + 7 by omega, show k + 8 - 2 = k + 6 by omega, show k + 8 - 3 = k + 5 by omega, show k + 8 - 4 = k + 4 by omega, show k + 8 - 5 = k + 3 by omega, show k + 8 - 6 = k + 2 by omega, show k + 8 - 7 = k + 1 by omega, show k + 8 - 8 = k by omega]
-  norm_num only at e ⊢
-  simp only [P275207.nC, sub_mul, add_mul, neg_mul, pow_succ, pow_zero, one_mul, mul_assoc, map_add,
-    map_sub, map_neg, coeff_C_mul, P275207.cXd, coeff_succ_X_mul, coeff_derivative, coeff_X, coeff_one] at e
-  simp at e
-  push_cast at e ⊢
-  linear_combination e
+  intro T W G hT _ hW _ hG _ n hn
+  obtain ⟨N, rfl⟩ : ∃ N, n = N + 8 := ⟨n - 8, by omega⟩
+  have h := OMA.P275207.hrec T W G hT hW hG N
+  have t1 : N + 8 - 1 = N + 7 := by omega
+  have t2 : N + 8 - 2 = N + 6 := by omega
+  have t3 : N + 8 - 3 = N + 5 := by omega
+  have t4 : N + 8 - 4 = N + 4 := by omega
+  have t5 : N + 8 - 5 = N + 3 := by omega
+  have t6 : N + 8 - 6 = N + 2 := by omega
+  have t7 : N + 8 - 7 = N + 1 := by omega
+  have t8 : N + 8 - 8 = N + 0 := by omega
+  simp only [t1, t2, t3, t4, t5, t6, t7, t8]
+  push_cast
+  linear_combination h
