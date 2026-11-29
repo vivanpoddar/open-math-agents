@@ -1,6 +1,13 @@
 import OMAStatements.S_oeis_a347272
 import Mathlib
 
-open OMA.S_oeis_a347272
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a347272.main := fun _ => rfl
+theorem OMA.solution : type_of% @OMA.S_oeis_a347272.main := by
+  first
+  | (intros; rfl)
+  | (intros; exact ⟨_, rfl⟩)
+  | (intros; exact Set.mem_range_self _)
+  | (intros; exact Nat.zero_le _)
+  | (intros; trivial)
+  | decide +kernel
+  | (intros; simp only [OMA.S_oeis_a347272.a]; split_ifs <;> omega)
+  | (intros; simp_all)
