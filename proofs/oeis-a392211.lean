@@ -1,915 +1,718 @@
 import OMAStatements.S_oeis_a392211
-import Mathlib.Algebra.Polynomial.Derivative
-import Mathlib.Data.Rat.Cast.Defs
-import Mathlib.Tactic.Ring
-import Mathlib.RingTheory.PowerSeries.Basic
-import Mathlib.RingTheory.PowerSeries.Inverse
-import Mathlib.RingTheory.PowerSeries.Derivative
-import Mathlib.RingTheory.PowerSeries.NoZeroDivisors
-import Mathlib.Tactic.NormNum
-import Mathlib.Tactic.LinearCombination
-import Mathlib.RingTheory.Derivation.Basic
+import Mathlib
 
-/-!
-# Checking polynomial identities by integer coefficient arithmetic
+namespace OMA.P392211
 
-These coefficient lists are in ascending order. Trailing zeros are allowed.
-The interpretation lemmas transfer calculations on lists to ℚ[X]. A final
-zero check reduces inside Lean's kernel.
--/
+open PowerSeries
 
-namespace Conjectures.IntegerPolynomial
-open scoped Polynomial
-abbrev Coeffs := List ℤ
-abbrev Poly := Polynomial ℚ
-private noncomputable abbrev T : Poly := Polynomial.X
+set_option maxHeartbeats 3200000 in
+lemma dOfNat (m : ℕ) [m.AtLeastTwo] : derivative ℚ (ofNat(m) : PowerSeries ℚ) = 0 := by
+  rw [← Nat.cast_ofNat (R := PowerSeries ℚ)]
+  exact Derivation.map_natCast _ _
 
-noncomputable def value : Coeffs → Poly
-  | [] => 0
-  | c::cs => (c:Poly)+T*value cs
+set_option maxHeartbeats 3200000 in
+lemma modk_d (B1 B2 B3 Q K a b c d a' b' c' d' m10 m11 m12 m13 m20 m21 m22 m23 m30 m31 m32 m33 : PowerSeries ℚ)
+    (ha : derivative ℚ a = a') (hb : derivative ℚ b = b') (hc : derivative ℚ c = c') (hd : derivative ℚ d = d')
+    (h1 : K * derivative ℚ B1 = m10 + m11 * B1 + m12 * B2 + m13 * B3) (h2 : K * derivative ℚ B2 = m20 + m21 * B1 + m22 * B2 + m23 * B3) (h3 : K * derivative ℚ B3 = m30 + m31 * B1 + m32 * B2 + m33 * B3)
+    (e : Q = a + b * B1 + c * B2 + d * B3) :
+    K * derivative ℚ Q = (a' * K + b * m10 + c * m20 + d * m30) + (b' * K + b * m11 + c * m21 + d * m31) * B1 + (c' * K + b * m12 + c * m22 + d * m32) * B2 + (d' * K + b * m13 + c * m23 + d * m33) * B3 := by
+  have h := congrArg (derivative ℚ) e
+  simp only [map_add, Derivation.leibniz, smul_eq_mul] at h
+  rw [ha, hb, hc, hd] at h
+  linear_combination K * h + b * h1 + c * h2 + d * h3
 
-def add : Coeffs → Coeffs → Coeffs
-  | [],b => b
-  | a,[] => a
-  | a::as,b::bs => (a+b)::add as bs
+set_option maxHeartbeats 3200000 in
+lemma ord3_d (G z0 z0' z1 z1' z2 z2' z3 z3' v v' : PowerSeries ℚ) (h0 : derivative ℚ z0 = z0')
+    (h1 : derivative ℚ z1 = z1') (h2 : derivative ℚ z2 = z2') (h3 : derivative ℚ z3 = z3')
+    (hv : derivative ℚ v = v')
+    (h : z0 * G + z1 * derivative ℚ G + z2 * derivative ℚ (derivative ℚ G)
+      + z3 * derivative ℚ (derivative ℚ (derivative ℚ G)) = v) :
+    z0' * G + (z0 + z1') * derivative ℚ G + (z1 + z2') * derivative ℚ (derivative ℚ G)
+      + (z2 + z3') * derivative ℚ (derivative ℚ (derivative ℚ G))
+      + z3 * derivative ℚ (derivative ℚ (derivative ℚ (derivative ℚ G))) = v' := by
+  have h' := congrArg (derivative ℚ) h
+  simp only [map_add, Derivation.leibniz, smul_eq_mul] at h'
+  rw [h0, h1, h2, h3, hv] at h'
+  linear_combination h'
 
-def scale (c : ℤ) (a : Coeffs) : Coeffs := a.map (c*·)
+set_option maxHeartbeats 3200000 in
+lemma ord4_d (G z0 z0' z1 z1' z2 z2' z3 z3' z4 z4' v v' : PowerSeries ℚ) (h0 : derivative ℚ z0 = z0')
+    (h1 : derivative ℚ z1 = z1') (h2 : derivative ℚ z2 = z2') (h3 : derivative ℚ z3 = z3')
+    (h4 : derivative ℚ z4 = z4') (hv : derivative ℚ v = v')
+    (h : z0 * G + z1 * derivative ℚ G + z2 * derivative ℚ (derivative ℚ G)
+      + z3 * derivative ℚ (derivative ℚ (derivative ℚ G))
+      + z4 * derivative ℚ (derivative ℚ (derivative ℚ (derivative ℚ G))) = v) :
+    z0' * G + (z0 + z1') * derivative ℚ G + (z1 + z2') * derivative ℚ (derivative ℚ G)
+      + (z2 + z3') * derivative ℚ (derivative ℚ (derivative ℚ G))
+      + (z3 + z4') * derivative ℚ (derivative ℚ (derivative ℚ (derivative ℚ G)))
+      + z4 * derivative ℚ (derivative ℚ (derivative ℚ (derivative ℚ (derivative ℚ G)))) = v' := by
+  have h' := congrArg (derivative ℚ) h
+  simp only [map_add, Derivation.leibniz, smul_eq_mul] at h'
+  rw [h0, h1, h2, h3, h4, hv] at h'
+  linear_combination h'
 
-def mul : Coeffs → Coeffs → Coeffs
-  | [],_ => []
-  | a::as,b => add (scale a b) (0::mul as b)
-
-def pow (a : Coeffs) : ℕ → Coeffs
-  | 0 => [1]
-  | n+1 => mul a (pow a n)
-
-def weight (k : ℕ) : Coeffs → Coeffs
-  | [] => []
-  | a::as => (k*a)::weight (k+1) as
-
-def deriv (a : Coeffs) : Coeffs := weight 1 a.tail
-
-theorem value_add (a b : Coeffs) : value (add a b) = value a + value b := by
-  induction a generalizing b with
-  | nil => simp [add,value]
-  | cons c cs ih =>
-    cases b with
-    | nil => simp [add,value]
-    | cons d ds => simp only [add,value,Int.cast_add,ih]; ring
-
-theorem value_scale (c : ℤ) (a : Coeffs) : value (scale c a) = c*value a := by
-  induction a with
-  | nil => simp [scale,value]
-  | cons d ds ih =>
-    change (↑(c*d):Poly)+T*value (scale c ds) = c*((d:Poly)+T*value ds)
-    rw [ih,Int.cast_mul]; ring
-
-theorem value_mul (a b : Coeffs) : value (mul a b) = value a * value b := by
-  induction a with
-  | nil => simp [mul,value]
-  | cons c cs ih =>
-    simp only [mul,value_add,value_scale,value,Int.cast_zero,zero_add,ih]
+set_option maxHeartbeats 3200000 in
+lemma coeff_theta (F : PowerSeries ℚ) (k : ℕ) : coeff k (X * derivative ℚ F) = (k : ℚ) * coeff k F := by
+  rcases k with _ | k
+  · simp
+  · rw [coeff_succ_X_mul, coeff_derivative]
+    push_cast
     ring
 
-theorem value_pow (a : Coeffs) (n : ℕ) : value (pow a n) = (value a)^n := by
-  induction n with
-  | zero => simp [pow,value]
-  | succ n ih => rw [pow,value_mul,ih,pow_succ']
+set_option maxHeartbeats 3200000 in
+lemma theta2 (G : PowerSeries ℚ) : X * derivative ℚ (X * derivative ℚ G)
+    = X * derivative ℚ G + X ^ 2 * derivative ℚ (derivative ℚ G) := by
+  rw [Derivation.leibniz, derivative_X]
+  simp only [smul_eq_mul]
+  ring
 
-private theorem value_weight (k : ℕ) (a : Coeffs) :
-    value (weight k a) = (k:Poly)*value a + T*(value a).derivative := by
-  induction a generalizing k with
-  | nil => simp [weight,value]
-  | cons c cs ih =>
-    simp only [weight,value,Int.cast_mul,Int.cast_natCast,ih,Nat.cast_succ,
-      map_add,Polynomial.derivative_intCast,Polynomial.derivative_mul,Polynomial.derivative_X]
-    ring
+set_option maxHeartbeats 3200000 in
+lemma theta3 (G : PowerSeries ℚ) : X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G))
+    = X * derivative ℚ G + 3 * X ^ 2 * derivative ℚ (derivative ℚ G)
+      + X ^ 3 * derivative ℚ (derivative ℚ (derivative ℚ G)) := by
+  rw [theta2]
+  simp only [map_add, Derivation.leibniz, Derivation.leibniz_pow, derivative_X, smul_eq_mul, nsmul_eq_mul,
+    Derivation.map_one_eq_zero, mul_zero, add_zero]
+  push_cast
+  ring
 
-theorem value_deriv (a : Coeffs) : value (deriv a) = (value a).derivative := by
-  cases a with
-  | nil => simp [deriv,weight,value]
-  | cons c cs =>
-    simp [deriv,value_weight,value,Polynomial.derivative_mul]
+set_option maxHeartbeats 3200000 in
+lemma theta4 (G : PowerSeries ℚ) : X * derivative ℚ (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))
+    = X * derivative ℚ G + 7 * X ^ 2 * derivative ℚ (derivative ℚ G)
+      + 6 * X ^ 3 * derivative ℚ (derivative ℚ (derivative ℚ G))
+      + X ^ 4 * derivative ℚ (derivative ℚ (derivative ℚ (derivative ℚ G))) := by
+  rw [theta3]
+  simp only [map_add, Derivation.leibniz, Derivation.leibniz_pow, derivative_X, smul_eq_mul, nsmul_eq_mul,
+    Derivation.map_one_eq_zero, mul_zero, add_zero, dOfNat, zero_mul, map_zero]
+  push_cast
+  ring
 
-theorem value_zero {a : Coeffs} (h : a.all (· == 0) = true) : value a = 0 := by
-  induction a with
-  | nil => rfl
-  | cons c cs ih =>
-    simp only [List.all_cons,Bool.and_eq_true,beq_iff_eq] at h
-    simp [value,h.1,ih h.2]
+set_option maxHeartbeats 3200000 in
+lemma theta5 (G : PowerSeries ℚ) :
+    X * derivative ℚ (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G))))
+    = X * derivative ℚ G + 15 * X ^ 2 * derivative ℚ (derivative ℚ G)
+      + 25 * X ^ 3 * derivative ℚ (derivative ℚ (derivative ℚ G))
+      + 10 * X ^ 4 * derivative ℚ (derivative ℚ (derivative ℚ (derivative ℚ G)))
+      + X ^ 5 * derivative ℚ (derivative ℚ (derivative ℚ (derivative ℚ (derivative ℚ G)))) := by
+  rw [theta4]
+  simp only [map_add, Derivation.leibniz, Derivation.leibniz_pow, derivative_X, smul_eq_mul, nsmul_eq_mul,
+    Derivation.map_one_eq_zero, mul_zero, add_zero, dOfNat, zero_mul, map_zero]
+  push_cast
+  ring
 
-def equal : Coeffs → Coeffs → Bool
-  | [],bs => bs.all (· == 0)
-  | as,[] => as.all (· == 0)
-  | a::as,b::bs => (a==b) && equal as bs
+set_option maxHeartbeats 3200000 in
+lemma dl0 : derivative ℚ (256 - 9419 * X ^ 2 + 6400 * X ^ 4 : PowerSeries ℚ) = -18838 * X + 25600 * X ^ 3 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero, Nat.reduceSub, pow_one]
+  try push_cast
+  try ring
 
-theorem value_eq {as bs : Coeffs} (h : equal as bs = true) : value as = value bs := by
-  induction as generalizing bs with
-  | nil => exact (value_zero h).symm
-  | cons a as ih =>
-    cases bs with
-    | nil => exact value_zero h
-    | cons b bs =>
-      simp only [equal,Bool.and_eq_true,beq_iff_eq] at h
-      simp only [value,h.1,ih h.2]
+set_option maxHeartbeats 3200000 in
+lemma dl1 : derivative ℚ (-2832000 - 3450600 * X + 9600000 * X ^ 2 + 1920000 * X ^ 3 : PowerSeries ℚ) = -3450600 + 19200000 * X + 5760000 * X ^ 2 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero, Nat.reduceSub, pow_one]
+  try push_cast
+  try ring
 
-end Conjectures.IntegerPolynomial
+set_option maxHeartbeats 3200000 in
+lemma dl2 : derivative ℚ (-7788000 + 6905130 * X + 15139200 * X ^ 2 - 48840000 * X ^ 3 - 23040000 * X ^ 4 + 3072000 * X ^ 5 : PowerSeries ℚ) = 6905130 + 30278400 * X - 146520000 * X ^ 2 - 92160000 * X ^ 3 + 15360000 * X ^ 4 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero, Nat.reduceSub, pow_one]
+  try push_cast
+  try ring
 
-/-!
-# Fixed points of coefficientwise contracting maps
+set_option maxHeartbeats 3200000 in
+lemma dl3 : derivative ℚ (679680 - 18777156 * X + 49523370 * X ^ 2 + 49792800 * X ^ 3 - 84960000 * X ^ 4 - 61440000 * X ^ 5 + 12288000 * X ^ 6 : PowerSeries ℚ) = -18777156 + 99046740 * X + 149378400 * X ^ 2 - 339840000 * X ^ 3 - 307200000 * X ^ 4 + 73728000 * X ^ 5 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero, Nat.reduceSub, pow_one]
+  try push_cast
+  try ring
 
-If agreement through degree n−1 implies that the next iterates agree through
-degree n, iteration starting at zero determines a unique formal power series.
--/
+set_option maxHeartbeats 3200000 in
+lemma dl4 : derivative ℚ (181248 - 679680 * X - 7283052 * X ^ 2 + 25171285 * X ^ 3 + 27136800 * X ^ 4 - 23020160 * X ^ 5 - 15360000 * X ^ 6 + 4096000 * X ^ 7 : PowerSeries ℚ) = -679680 - 14566104 * X + 75513855 * X ^ 2 + 108547200 * X ^ 3 - 115100800 * X ^ 4 - 92160000 * X ^ 5 + 28672000 * X ^ 6 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero, Nat.reduceSub, pow_one]
+  try push_cast
+  try ring
 
-namespace Conjectures.SeriesFixedPoint
-open PowerSeries
-open scoped PowerSeries
-noncomputable section
-variable {R : Type*} [CommRing R]
+set_option maxHeartbeats 3200000 in
+lemma dl5 : derivative ℚ (-991200 - 1207710 * X + 3360000 * X ^ 2 + 672000 * X ^ 3 : PowerSeries ℚ) = -1207710 + 6720000 * X + 2016000 * X ^ 2 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero, Nat.reduceSub, pow_one]
+  try push_cast
+  try ring
 
-abbrev Agree (n : ℕ) (a b : R⟦X⟧) := X^n ∣ a-b
+set_option maxHeartbeats 3200000 in
+lemma dl6 : derivative ℚ (0 : PowerSeries ℚ) = 0 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero, Nat.reduceSub, pow_one]
+  try push_cast
+  try ring
 
-theorem coefficients (n : ℕ) (a b : R⟦X⟧) :
-    Agree n a b ↔ ∀ i<n, coeff i a=coeff i b := by
-  simp only [Agree,X_pow_dvd_iff,map_sub,sub_eq_zero]
+set_option maxHeartbeats 3200000 in
+lemma dl7 : derivative ℚ (1 : PowerSeries ℚ) = 0 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero, Nat.reduceSub, pow_one]
+  try push_cast
+  try ring
 
-def approximant (f : R⟦X⟧ → R⟦X⟧) : ℕ → R⟦X⟧
-  | 0 => 0
-  | n+1 => f (approximant f n)
+set_option maxHeartbeats 3200000 in
+lemma dl8 : derivative ℚ (256 + 232 * X - 1470 * X ^ 2 - 1920 * X ^ 3 : PowerSeries ℚ) = 232 - 2940 * X - 5760 * X ^ 2 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero, Nat.reduceSub, pow_one]
+  try push_cast
+  try ring
 
-def limit (f : R⟦X⟧ → R⟦X⟧) : R⟦X⟧ := mk fun n => coeff n (approximant f (n+1))
+set_option maxHeartbeats 3200000 in
+lemma dl9 : derivative ℚ (280 - 789 * X + 7340 * X ^ 2 + 4800 * X ^ 3 : PowerSeries ℚ) = -789 + 14680 * X + 14400 * X ^ 2 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero, Nat.reduceSub, pow_one]
+  try push_cast
+  try ring
 
-def Contracting (f : R⟦X⟧ → R⟦X⟧) := ∀ n a b, Agree n a b → Agree (n+1) (f a) (f b)
+set_option maxHeartbeats 3200000 in
+lemma dl10 : derivative ℚ (-3600 - 9405 * X - 4800 * X ^ 2 : PowerSeries ℚ) = -9405 - 9600 * X := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero, Nat.reduceSub, pow_one]
+  try push_cast
+  try ring
 
-private theorem consecutive {f : R⟦X⟧ → R⟦X⟧} (hf : Contracting f) (n : ℕ) :
-    Agree n (approximant f n) (approximant f (n+1)) := by
-  induction n with
-  | zero => simp [Agree]
-  | succ n h => exact hf n _ _ h
+set_option maxHeartbeats 3200000 in
+lemma dl11 : derivative ℚ (3000 + 10450 * X + 4000 * X ^ 2 : PowerSeries ℚ) = 10450 + 8000 * X := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero, Nat.reduceSub, pow_one]
+  try push_cast
+  try ring
 
-private theorem close {f : R⟦X⟧ → R⟦X⟧} (hf : Contracting f) (n : ℕ) :
-    Agree n (approximant f n) (limit f) := by
-  apply (coefficients ..).mpr
-  intro i hi
-  rw [limit,coeff_mk]
-  induction n,hi using Nat.le_induction with
-  | base => rfl
-  | succ n hn ih => exact (((coefficients ..).mp (consecutive hf n)) i hn).symm.trans ih
+set_option maxHeartbeats 3200000 in
+lemma dl12 : derivative ℚ (131072 - 2833664 * X - 7683576 * X ^ 2 + 32664080 * X ^ 3 + 49197040 * X ^ 4 - 29376000 * X ^ 5 - 41472000 * X ^ 6 : PowerSeries ℚ) = -2833664 - 15367152 * X + 97992240 * X ^ 2 + 196788160 * X ^ 3 - 146880000 * X ^ 4 - 248832000 * X ^ 5 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero, Nat.reduceSub, pow_one]
+  try push_cast
+  try ring
 
-theorem fixed {f : R⟦X⟧ → R⟦X⟧} (hf : Contracting f) : limit f=f (limit f) := by
-  ext n
-  change coeff n (mk _) = _
-  rw [coeff_mk]
-  exact (coefficients ..).mp (hf n _ _ (close hf n)) n (by omega)
+set_option maxHeartbeats 3200000 in
+lemma dl13 : derivative ℚ (-22784 - 1101320 * X + 10113082 * X ^ 2 - 122065460 * X ^ 3 - 123696800 * X ^ 4 + 132352000 * X ^ 5 + 107520000 * X ^ 6 : PowerSeries ℚ) = -1101320 + 20226164 * X - 366196380 * X ^ 2 - 494787200 * X ^ 3 + 661760000 * X ^ 4 + 645120000 * X ^ 5 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero, Nat.reduceSub, pow_one]
+  try push_cast
+  try ring
 
-theorem unique {f : R⟦X⟧ → R⟦X⟧} (hf : Contracting f) {a : R⟦X⟧} (ha : a=f a) :
-    a=limit f := by
-  have h (n : ℕ) : Agree n a (limit f) := by
-    induction n with
-    | zero => simp [Agree]
-    | succ n ih => simpa only [← ha, ← fixed hf] using hf n _ _ ih
-  ext n
-  exact (coefficients ..).mp (h (n+1)) n (by omega)
+set_option maxHeartbeats 3200000 in
+lemma dl14 : derivative ℚ (-1831680 + 32218800 * X + 155978640 * X ^ 2 + 61296600 * X ^ 3 - 166176000 * X ^ 4 - 103680000 * X ^ 5 : PowerSeries ℚ) = 32218800 + 311957280 * X + 183889800 * X ^ 2 - 664704000 * X ^ 3 - 518400000 * X ^ 4 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero, Nat.reduceSub, pow_one]
+  try push_cast
+  try ring
 
-end
-end Conjectures.SeriesFixedPoint
+set_option maxHeartbeats 3200000 in
+lemma dl15 : derivative ℚ (1715200 - 26721000 * X - 161535850 * X ^ 2 - 55790000 * X ^ 3 + 176640000 * X ^ 4 + 89600000 * X ^ 5 : PowerSeries ℚ) = -26721000 - 323071700 * X - 167370000 * X ^ 2 + 706560000 * X ^ 3 + 448000000 * X ^ 4 := by
+  simp only [map_add, map_sub, map_neg, map_zero, map_mul, Derivation.leibniz, Derivation.leibniz_pow,
+    derivative_X, smul_eq_mul, nsmul_eq_mul, dOfNat, Derivation.map_one_eq_zero, Nat.reduceSub, pow_one]
+  try push_cast
+  try ring
 
-/-!
-# Manyama’s algebraic generating series A392211
-
-The rational parametrization is X = t(1−4t²)/(1+t²)² and
-A = (t+t²)/(1+t²). The parameter is odd. The listed quartic singles out
-the desired series with constant coefficient zero. The construction also
-recovers the square root relating A(X) and A(−X).
--/
-
-namespace A392211
-open PowerSeries Conjectures.SeriesFixedPoint
-open scoped PowerSeries
-noncomputable section
-
-private def update (u : ℚ⟦X⟧) := 1+X^2*(2*u^2+X^2*u^4+4*u^3)
-
-private theorem contracts : Contracting update := by
-  rintro n a b ⟨c,hc⟩
-  let p := 2*(a+b)+X^2*(a^3+a^2*b+a*b^2+b^3)+4*(a^2+a*b+b^2)
-  refine ⟨X*c*p,?_⟩
-  simp only [update,pow_succ X n]
-  dsimp only [p]
-  linear_combination X^2*(2*(a+b)+X^2*(a^3+a^2*b+a*b^2+b^3)+4*(a^2+a*b+b^2))*hc
-
-private def u : ℚ⟦X⟧ := limit update
-private theorem eu : u=1+X^2*(2*u^2+X^2*u^4+4*u^3) := fixed contracts
-
-/-- Odd parameter with leading term X. -/
-def t : ℚ⟦X⟧ := X*u
-
-def d : ℚ⟦X⟧ := 1+t^2
-def v : ℚ⟦X⟧ := 1-15*t^2+4*t^4
-def r : ℚ⟦X⟧ := t*(1-4*t^2)
-
-theorem t_zero : constantCoeff t = 0 := by simp [t]
-theorem d_zero : constantCoeff d = 1 := by simp [d,t_zero]
-theorem v_zero : constantCoeff v = 1 := by simp [v,t_zero,map_ofNat]
-
-theorem d_ne : d ≠ 0 := by
+set_option maxHeartbeats 3200000 in
+lemma nz_fu : (1 : PowerSeries ℚ) ≠ 0 := by
   intro h
-  have := d_zero
-  simp [h] at this
+  have h' := congrArg constantCoeff h
+  simp only [map_add, map_sub, map_mul, map_pow, map_neg, map_ofNat, map_one, map_zero,
+    constantCoeff_X] at h'
+  norm_num at h'
 
-theorem v_ne : v ≠ 0 := by
+set_option maxHeartbeats 3200000 in
+lemma nz_f : (X ^ 0 * (1) : PowerSeries ℚ) ≠ 0 := mul_ne_zero (pow_ne_zero _ X_ne_zero) nz_fu
+
+set_option maxHeartbeats 3200000 in
+lemma nz_wu : (9 : PowerSeries ℚ) ≠ 0 := by
   intro h
-  have := v_zero
-  simp [h] at this
+  have h' := congrArg constantCoeff h
+  simp only [map_add, map_sub, map_mul, map_pow, map_neg, map_ofNat, map_one, map_zero,
+    constantCoeff_X] at h'
+  norm_num at h'
 
-theorem parameter_equation : X*d^2=r := by
-  dsimp [d,r,t]
-  linear_combination -X*eu
+set_option maxHeartbeats 3200000 in
+lemma nz_w : (X ^ 0 * (9) : PowerSeries ℚ) ≠ 0 := mul_ne_zero (pow_ne_zero _ X_ne_zero) nz_wu
 
-private theorem u_even : rescale (-1) u=u := by
-  apply unique contracts
-  have h := congrArg (rescale (-1:ℚ)) eu
-  simp only [map_add,map_mul,map_pow,map_ofNat,map_one,rescale_neg_one_X,even_two.neg_pow] at h
-  exact h
+set_option maxHeartbeats 3200000 in
+lemma nz_cu : (65536 - 4822528 * X ^ 2 + 91994361 * X ^ 4 - 120563200 * X ^ 6 + 40960000 * X ^ 8 : PowerSeries ℚ) ≠ 0 := by
+  intro h
+  have h' := congrArg constantCoeff h
+  simp only [map_add, map_sub, map_mul, map_pow, map_neg, map_ofNat, map_one, map_zero,
+    constantCoeff_X] at h'
+  norm_num at h'
 
-theorem t_odd : rescale (-1) t = -t := by
-  simp only [t,map_mul,rescale_neg_one_X,u_even,neg_mul]
+set_option maxHeartbeats 3200000 in
+lemma nz_c : (X ^ 0 * (65536 - 4822528 * X ^ 2 + 91994361 * X ^ 4 - 120563200 * X ^ 6 + 40960000 * X ^ 8) : PowerSeries ℚ) ≠ 0 := mul_ne_zero (pow_ne_zero _ X_ne_zero) nz_cu
 
-/-- The zero-constant branch of the source's quartic equation. -/
-def F : ℚ⟦X⟧ := (t+t^2)*d⁻¹
+set_option maxHeartbeats 3200000 in
+lemma nz_gu : (708 - 2655 * X - 2400 * X ^ 2 + 640 * X ^ 3 : PowerSeries ℚ) ≠ 0 := by
+  intro h
+  have h' := congrArg constantCoeff h
+  simp only [map_add, map_sub, map_mul, map_pow, map_neg, map_ofNat, map_one, map_zero,
+    constantCoeff_X] at h'
+  norm_num at h'
 
-theorem F_zero : constantCoeff F=0 := by simp [F,t_zero]
-theorem F_eq : d*F=t+t^2 := by
-  rw [F,mul_left_comm,PowerSeries.mul_inv_cancel _ (by simp [d_zero]),mul_one]
+set_option maxHeartbeats 3200000 in
+lemma nz_g : (X ^ 0 * (708 - 2655 * X - 2400 * X ^ 2 + 640 * X ^ 3) : PowerSeries ℚ) ≠ 0 := mul_ne_zero (pow_ne_zero _ X_ne_zero) nz_gu
 
-theorem F_neg : d*rescale (-1) F=t^2-t := by
-  have h := congrArg (rescale (-1:ℚ)) F_eq
-  have hd : rescale (-1) d = d := by simp [d,t_odd]
-  simp only [map_mul,hd,map_add,map_pow,t_odd,even_two.neg_pow] at h
-  linear_combination h
+set_option maxHeartbeats 3200000 in
+lemma nz_2u : (1 : PowerSeries ℚ) ≠ 0 := by
+  intro h
+  have h' := congrArg constantCoeff h
+  simp only [map_add, map_sub, map_mul, map_pow, map_neg, map_ofNat, map_one, map_zero,
+    constantCoeff_X] at h'
+  norm_num at h'
 
-def quartic (S : ℚ⟦X⟧) : ℚ⟦X⟧ :=
-  25*S^4-35*S^3+(7+20*X)*S^2+(3-14*X)*S-(3*X-4*X^2)
+set_option maxHeartbeats 3200000 in
+lemma nz_2 : (X ^ 0 * (1) : PowerSeries ℚ) ≠ 0 := mul_ne_zero (pow_ne_zero _ X_ne_zero) nz_2u
 
-theorem algebraic : quartic F=0 := by
-  apply mul_left_cancel₀ (a := d^4) (pow_ne_zero _ d_ne)
-  rw [mul_zero]
-  calc
-    d^4*quartic F =
-        25*(d*F)^4-35*d*(d*F)^3+7*d^2*(d*F)^2+20*(X*d^2)*(d*F)^2+
-        3*d^3*(d*F)-14*(X*d^2)*d*(d*F)-3*(X*d^2)*d^2+4*(X*d^2)^2 := by
-          dsimp [quartic]; ring
-    _ = 0 := by rw [F_eq,parameter_equation]; dsimp [d,r]; ring
+set_option maxHeartbeats 3200000 in
+lemma nz_3u : (1 : PowerSeries ℚ) ≠ 0 := by
+  intro h
+  have h' := congrArg constantCoeff h
+  simp only [map_add, map_sub, map_mul, map_pow, map_neg, map_ofNat, map_one, map_zero,
+    constantCoeff_X] at h'
+  norm_num at h'
 
-theorem unique_quartic {S : ℚ⟦X⟧} (hc : constantCoeff S=0) (hs : quartic S=0) : S=F := by
-  let H := 25*(S^3+S^2*F+S*F^2+F^3)-35*(S^2+S*F+F^2)+(7+20*X)*(S+F)+(3-14*X)
-  have hH : H≠0 := by
-    intro h
-    have := congrArg (constantCoeff (R := ℚ)) h
-    norm_num [H,hc,F_zero,map_ofNat] at this
-  have h : (S-F)*H=0 := by
-    calc _ = quartic S-quartic F := by dsimp [H,quartic]; ring
-         _ = 0 := by rw [hs,algebraic,sub_zero]
-  exact sub_eq_zero.mp ((mul_eq_zero.mp h).resolve_right hH)
+set_option maxHeartbeats 3200000 in
+lemma nz_3 : (X ^ 0 * (1) : PowerSeries ℚ) ≠ 0 := mul_ne_zero (pow_ne_zero _ X_ne_zero) nz_3u
 
-/-- The square root in the original functional equation, normalized at X=0. -/
-theorem original_radical : ∃! R : ℚ⟦X⟧,
-    constantCoeff R=1 ∧ R^2=1+4*rescale (-1) F-4*(rescale (-1) F)^2 ∧ 2*F=1-R := by
-  refine ⟨1-2*F,⟨by simp [F_zero,map_ofNat],?_,by ring⟩,?_⟩
-  · apply mul_left_cancel₀ (a := d^2) (pow_ne_zero _ d_ne)
-    calc
-      d^2*(1-2*F)^2=(d-2*(d*F))^2 := by ring
-      _ = d^2+4*d*(d*rescale (-1) F)-4*(d*rescale (-1) F)^2 := by
-        rw [F_eq,F_neg]; dsimp [d]; ring
-      _ = _ := by ring
-  · rintro R ⟨_,_,h⟩
-    linear_combination h
+set_option maxHeartbeats 3200000 in
+lemma hB1 (T G : PowerSeries ℚ) (hT : 25 * T ^ 4 - 35 * T ^ 3 + (7 + 20 * X) * T ^ 2 + (3 - 14 * X) * T - (3 * X - 4 * X ^ 2) = 0) (hG : G = T) : (256 - 9419 * X ^ 2 + 6400 * X ^ 4) * derivative ℚ T = (256 + 232 * X - 1470 * X ^ 2 - 1920 * X ^ 3) + (280 - 789 * X + 7340 * X ^ 2 + 4800 * X ^ 3) * T + (-3600 - 9405 * X - 4800 * X ^ 2) * T ^ 2 + (3000 + 10450 * X + 4000 * X ^ 2) * T ^ 3 := by
+  have h := congrArg (derivative ℚ) hT
+  simp only [map_add, map_sub, map_neg, map_zero, Derivation.leibniz, Derivation.leibniz_pow, derivative_X,
+    smul_eq_mul, nsmul_eq_mul, Nat.cast_ofNat, dOfNat, Derivation.map_natCast, Derivation.map_one_eq_zero,
+    Nat.reduceSub, pow_one] at h
+  have hm : (X ^ 0 * (9)) * ((256 - 9419 * X ^ 2 + 6400 * X ^ 4) * derivative ℚ T - ((256 + 232 * X - 1470 * X ^ 2 - 1920 * X ^ 3) + (280 - 789 * X + 7340 * X ^ 2 + 4800 * X ^ 3) * T + (-3600 - 9405 * X - 4800 * X ^ 2) * T ^ 2 + (3000 + 10450 * X + 4000 * X ^ 2) * T ^ 3)) = 0 := by
+    linear_combination (768 + 2744 * T - 15120 * T ^ 2 + 11800 * T ^ 3 - 2744 * X - 10955 * X * T + 15675 * X * T ^ 2 + 8130 * X ^ 2 - 800 * X ^ 2 * T + 30000 * X ^ 2 * T ^ 2 - 40000 * X ^ 2 * T ^ 3 + 800 * X ^ 3 - 16000 * X ^ 3 * T) * h + (5488 - 6328 * derivative ℚ T - 9440 * T + 43960 * T * derivative ℚ T - 47200 * T ^ 2 * derivative ℚ T - 12540 * X + 40755 * X * derivative ℚ T - 62700 * X * T * derivative ℚ T - 1600 * X ^ 2 + 17200 * X ^ 2 * derivative ℚ T + 32000 * X ^ 2 * T - 64000 * X ^ 2 * T * derivative ℚ T + 160000 * X ^ 2 * T ^ 2 * derivative ℚ T) * hT
+  have := (mul_eq_zero.mp hm).resolve_left nz_w
+  linear_combination this
 
-abbrev E : Derivation ℚ ℚ⟦X⟧ ℚ⟦X⟧ := (X : ℚ⟦X⟧) • derivative ℚ
-
-theorem velocity : v*E t=r*d := by
-  have ex : E X=X := by simp [E,Derivation.smul_apply,smul_eq_mul]
-  have e4 : E 4=0 := E.map_natCast 4
-  have h := congrArg E parameter_equation
-  simp only [d,r,Derivation.leibniz,Derivation.leibniz_pow,map_add,map_sub,ex,
-    Derivation.map_one_eq_zero,e4,smul_eq_mul,nsmul_eq_mul,zero_add,add_zero,mul_zero] at h
-  have hp := parameter_equation
-  dsimp only [d,r,v] at hp ⊢
-  linear_combination -(1+t^2)*h + (4*t*(E t)+1+t^2)*hp
-
-end
-end A392211
-
-/-! # Euler derivatives in the rational parameter for A392211 -/
-
-namespace A392211
-open PowerSeries
-open scoped PowerSeries Polynomial
-noncomputable section
-
-abbrev Poly := Polynomial ℚ
-abbrev ev := Polynomial.aeval t (R := ℚ)
-private abbrev T : Poly := Polynomial.X
-def pd : Poly := 1+T^2
-def pv : Poly := 1-15*T^2+4*T^4
-def pr : Poly := T*(1-4*T^2)
-def pF : Poly := T+T^2
-
-theorem eval_d : ev pd=d := by simp only [ev,pd,T,map_add,map_one,map_pow,Polynomial.aeval_X,d]
-theorem eval_v : ev pv=v := by simp only [ev,pv,T,map_add,map_sub,map_mul,map_ofNat,
-    map_one,map_pow,Polynomial.aeval_X,v]
-theorem eval_r : ev pr=r := by simp only [ev,pr,T,map_mul,map_sub,map_ofNat,map_one,
-    map_pow,Polynomial.aeval_X,r]
-theorem eval_F : ev pF=d*F := by
-  simpa only [ev,pF,T,map_add,map_pow,Polynomial.aeval_X] using F_eq.symm
-
-def iter (S : ℚ⟦X⟧) : ℕ → ℚ⟦X⟧
-  | 0 => S
-  | i+1 => E (iter S i)
-
-private theorem coeff_E (n : ℕ) (S : ℚ⟦X⟧) : coeff n (E S)=n*coeff n S := by
-  change coeff n (X*(d⁄dX ℚ S)) = _
-  cases n with
-  | zero => simp [coeff_zero_eq_constantCoeff_apply]
-  | succ n => rw [← pow_one (X : ℚ⟦X⟧),coeff_X_pow_mul,coeff_derivative]; push_cast; ring
-
-theorem coeff_iter (n j : ℕ) (S : ℚ⟦X⟧) :
-    coeff n (iter S j)=(n:ℚ)^j * coeff n S := by
-  induction j with
-  | zero => simp [iter]
-  | succ j ih => rw [iter,coeff_E,ih,pow_succ]; ring
-
-def step (b : ℕ) (P : Poly) : Poly :=
-  pr*(P.derivative*pd*pv-P*pd.derivative*pv-(b:Poly)*P*pd*pv.derivative)
-
-def basis : ℕ → Poly
-  | 0 => pF
-  | j+1 => step (2*j) (basis j)
-
-private theorem weighted_power (b : ℕ) :
-    v*E (v^b)=(b:ℚ⟦X⟧)*v^b*E v := by
-  cases b with
-  | zero => simp only [pow_zero,Derivation.map_one_eq_zero,mul_zero,Nat.cast_zero,zero_mul]
-  | succ b =>
+set_option maxHeartbeats 3200000 in
+lemma hB2 (T G : PowerSeries ℚ) (hT : 25 * T ^ 4 - 35 * T ^ 3 + (7 + 20 * X) * T ^ 2 + (3 - 14 * X) * T - (3 * X - 4 * X ^ 2) = 0) (hG : G = T) : (256 - 9419 * X ^ 2 + 6400 * X ^ 4) * derivative ℚ (T ^ 2) = (720 * X + 1548 * X ^ 2 - 2384 * X ^ 3 - 1280 * X ^ 4) + (-208 + 1316 * X + 7804 * X ^ 2 + 640 * X ^ 3) * T + (-1120 - 12230 * X - 4280 * X ^ 2 + 3200 * X ^ 3) * T ^ 2 + (1200 + 10450 * X + 1600 * X ^ 2) * T ^ 3 := by
+  have hd : derivative ℚ (T ^ 2) = 2 * T ^ 1 * derivative ℚ T := by
     rw [Derivation.leibniz_pow]
-    simp only [nsmul_eq_mul,smul_eq_mul,Nat.add_sub_cancel,pow_succ,Nat.cast_succ]
+    simp only [nsmul_eq_mul, smul_eq_mul, Nat.reduceSub, pow_one]
+    try push_cast
+    try ring
+  rw [hd]
+  have hm : (X ^ 0 * (1)) * ((256 - 9419 * X ^ 2 + 6400 * X ^ 4) * (2 * T ^ 1 * derivative ℚ T) - ((720 * X + 1548 * X ^ 2 - 2384 * X ^ 3 - 1280 * X ^ 4) + (-208 + 1316 * X + 7804 * X ^ 2 + 640 * X ^ 3) * T + (-1120 - 12230 * X - 4280 * X ^ 2 + 3200 * X ^ 3) * T ^ 2 + (1200 + 10450 * X + 1600 * X ^ 2) * T ^ 3)) = 0 := by
+    linear_combination (2 * T) * hB1 T G hT hG + (240 + 836 * X + 320 * X ^ 2) * hT
+  have := (mul_eq_zero.mp hm).resolve_left nz_2
+  linear_combination this
+
+set_option maxHeartbeats 3200000 in
+lemma hB3 (T G : PowerSeries ℚ) (hT : 25 * T ^ 4 - 35 * T ^ 3 + (7 + 20 * X) * T ^ 2 + (3 - 14 * X) * T - (3 * X - 4 * X ^ 2) = 0) (hG : G = T) : (256 - 9419 * X ^ 2 + 6400 * X ^ 4) * derivative ℚ (T ^ 3) = (216 * X + 1593 * X ^ 2 - 2220 * X ^ 3 - 384 * X ^ 4) + (-216 + 207 * X + 10812 * X ^ 2 - 2232 * X ^ 3 - 1920 * X ^ 4) * T + (-816 - 3855 * X - 1506 * X ^ 2 - 960 * X ^ 3) * T ^ 2 + (840 + 3600 * X - 3060 * X ^ 2 + 4800 * X ^ 3) * T ^ 3 := by
+  have hd : derivative ℚ (T ^ 3) = 3 * T ^ 2 * derivative ℚ T := by
+    rw [Derivation.leibniz_pow]
+    simp only [nsmul_eq_mul, smul_eq_mul, Nat.reduceSub, pow_one]
+    try push_cast
+    try ring
+  rw [hd]
+  have hm : (X ^ 0 * (1)) * ((256 - 9419 * X ^ 2 + 6400 * X ^ 4) * (3 * T ^ 2 * derivative ℚ T) - ((216 * X + 1593 * X ^ 2 - 2220 * X ^ 3 - 384 * X ^ 4) + (-216 + 207 * X + 10812 * X ^ 2 - 2232 * X ^ 3 - 1920 * X ^ 4) * T + (-816 - 3855 * X - 1506 * X ^ 2 - 960 * X ^ 3) * T ^ 2 + (840 + 3600 * X - 3060 * X ^ 2 + 4800 * X ^ 3) * T ^ 3)) = 0 := by
+    linear_combination (3 * T ^ 2) * hB1 T G hT hG + (72 + 360 * T + 627 * X + 1254 * X * T + 96 * X ^ 2 + 480 * X ^ 2 * T) * hT
+  have := (mul_eq_zero.mp hm).resolve_left nz_3
+  linear_combination this
+
+set_option maxHeartbeats 3200000 in
+lemma e0 (T G : PowerSeries ℚ) (hT : 25 * T ^ 4 - 35 * T ^ 3 + (7 + 20 * X) * T ^ 2 + (3 - 14 * X) * T - (3 * X - 4 * X ^ 2) = 0) (hG : G = T) : ((1) * G) = (0) + (1) * T + (0) * T ^ 2 + (0) * T ^ 3 := by
+  have hm : (X ^ 0 * (1)) * (((1) * G) - ((0) + (1) * T + (0) * T ^ 2 + (0) * T ^ 3)) = 0 := by
+    linear_combination (1) * hG + (0) * hT
+  have := (mul_eq_zero.mp hm).resolve_left nz_f
+  linear_combination this
+
+set_option maxHeartbeats 3200000 in
+lemma e1 (T G : PowerSeries ℚ) (hT : 25 * T ^ 4 - 35 * T ^ 3 + (7 + 20 * X) * T ^ 2 + (3 - 14 * X) * T - (3 * X - 4 * X ^ 2) = 0) (hG : G = T) : ((256 - 9419 * X ^ 2 + 6400 * X ^ 4) * derivative ℚ ((1) * G)) = (256 + 232 * X - 1470 * X ^ 2 - 1920 * X ^ 3) + (280 - 789 * X + 7340 * X ^ 2 + 4800 * X ^ 3) * T + (-3600 - 9405 * X - 4800 * X ^ 2) * T ^ 2 + (3000 + 10450 * X + 4000 * X ^ 2) * T ^ 3 := by
+  have h := modk_d T (T ^ 2) (T ^ 3) ((1) * G) (256 - 9419 * X ^ 2 + 6400 * X ^ 4) (0) (1) (0) (0) (0) (0) (0) (0) (256 + 232 * X - 1470 * X ^ 2 - 1920 * X ^ 3) (280 - 789 * X + 7340 * X ^ 2 + 4800 * X ^ 3) (-3600 - 9405 * X - 4800 * X ^ 2) (3000 + 10450 * X + 4000 * X ^ 2) (720 * X + 1548 * X ^ 2 - 2384 * X ^ 3 - 1280 * X ^ 4) (-208 + 1316 * X + 7804 * X ^ 2 + 640 * X ^ 3) (-1120 - 12230 * X - 4280 * X ^ 2 + 3200 * X ^ 3) (1200 + 10450 * X + 1600 * X ^ 2) (216 * X + 1593 * X ^ 2 - 2220 * X ^ 3 - 384 * X ^ 4) (-216 + 207 * X + 10812 * X ^ 2 - 2232 * X ^ 3 - 1920 * X ^ 4) (-816 - 3855 * X - 1506 * X ^ 2 - 960 * X ^ 3) (840 + 3600 * X - 3060 * X ^ 2 + 4800 * X ^ 3)
+    dl6 dl7 dl6 dl6 (hB1 T G hT hG) (hB2 T G hT hG) (hB3 T G hT hG) (e0 T G hT hG)
+  linear_combination h
+
+set_option maxHeartbeats 3200000 in
+lemma e2 (T G : PowerSeries ℚ) (hT : 25 * T ^ 4 - 35 * T ^ 3 + (7 + 20 * X) * T ^ 2 + (3 - 14 * X) * T - (3 * X - 4 * X ^ 2) = 0) (hG : G = T) : ((256 - 9419 * X ^ 2 + 6400 * X ^ 4) * derivative ℚ ((256 - 9419 * X ^ 2 + 6400 * X ^ 4) * derivative ℚ ((1) * G))) = (131072 - 2833664 * X - 7683576 * X ^ 2 + 32664080 * X ^ 3 + 49197040 * X ^ 4 - 29376000 * X ^ 5 - 41472000 * X ^ 6) + (-22784 - 1101320 * X + 10113082 * X ^ 2 - 122065460 * X ^ 3 - 123696800 * X ^ 4 + 132352000 * X ^ 5 + 107520000 * X ^ 6) * T + (-1831680 + 32218800 * X + 155978640 * X ^ 2 + 61296600 * X ^ 3 - 166176000 * X ^ 4 - 103680000 * X ^ 5) * T ^ 2 + (1715200 - 26721000 * X - 161535850 * X ^ 2 - 55790000 * X ^ 3 + 176640000 * X ^ 4 + 89600000 * X ^ 5) * T ^ 3 := by
+  have h := modk_d T (T ^ 2) (T ^ 3) ((256 - 9419 * X ^ 2 + 6400 * X ^ 4) * derivative ℚ ((1) * G)) (256 - 9419 * X ^ 2 + 6400 * X ^ 4) (256 + 232 * X - 1470 * X ^ 2 - 1920 * X ^ 3) (280 - 789 * X + 7340 * X ^ 2 + 4800 * X ^ 3) (-3600 - 9405 * X - 4800 * X ^ 2) (3000 + 10450 * X + 4000 * X ^ 2) (232 - 2940 * X - 5760 * X ^ 2) (-789 + 14680 * X + 14400 * X ^ 2) (-9405 - 9600 * X) (10450 + 8000 * X) (256 + 232 * X - 1470 * X ^ 2 - 1920 * X ^ 3) (280 - 789 * X + 7340 * X ^ 2 + 4800 * X ^ 3) (-3600 - 9405 * X - 4800 * X ^ 2) (3000 + 10450 * X + 4000 * X ^ 2) (720 * X + 1548 * X ^ 2 - 2384 * X ^ 3 - 1280 * X ^ 4) (-208 + 1316 * X + 7804 * X ^ 2 + 640 * X ^ 3) (-1120 - 12230 * X - 4280 * X ^ 2 + 3200 * X ^ 3) (1200 + 10450 * X + 1600 * X ^ 2) (216 * X + 1593 * X ^ 2 - 2220 * X ^ 3 - 384 * X ^ 4) (-216 + 207 * X + 10812 * X ^ 2 - 2232 * X ^ 3 - 1920 * X ^ 4) (-816 - 3855 * X - 1506 * X ^ 2 - 960 * X ^ 3) (840 + 3600 * X - 3060 * X ^ 2 + 4800 * X ^ 3)
+    dl8 dl9 dl10 dl11 (hB1 T G hT hG) (hB2 T G hT hG) (hB3 T G hT hG) (e1 T G hT hG)
+  linear_combination h
+
+set_option maxHeartbeats 3200000 in
+lemma e3 (T G : PowerSeries ℚ) (hT : 25 * T ^ 4 - 35 * T ^ 3 + (7 + 20 * X) * T ^ 2 + (3 - 14 * X) * T - (3 * X - 4 * X ^ 2) = 0) (hG : G = T) : ((256 - 9419 * X ^ 2 + 6400 * X ^ 4) * derivative ℚ ((256 - 9419 * X ^ 2 + 6400 * X ^ 4) * derivative ℚ ((256 - 9419 * X ^ 2 + 6400 * X ^ 4) * derivative ℚ ((1) * G)))) = (-731250688 - 5169541120 * X + 71465902848 * X ^ 2 + 253161144312 * X ^ 3 - 1051054749750 * X ^ 4 - 1970096384640 * X ^ 5 + 2293994704000 * X ^ 6 + 3600300544000 * X ^ 7 - 1159065600000 * X ^ 8 - 1700659200000 * X ^ 9) + (-277811200 + 1902286080 * X - 36272378360 * X ^ 2 - 238867986324 * X ^ 3 + 3355412025000 * X ^ 4 + 4449161016000 * X ^ 5 - 9175942688000 * X ^ 6 - 9183997440000 * X ^ 7 + 5054259200000 * X ^ 8 + 4472832000000 * X ^ 9) * T + (8981913600 + 85548729600 * X - 610985698800 * X ^ 2 - 4172069611980 * X ^ 3 - 901948125600 * X ^ 4 + 11400458616000 * X ^ 5 + 6639125760000 * X ^ 6 - 6293145600000 * X ^ 7 - 4251648000000 * X ^ 8) * T ^ 2 + (-7666176000 - 82997824000 * X + 511373609000 * X ^ 2 + 4175661097200 * X ^ 3 + 918186096000 * X ^ 4 - 11762952240000 * X ^ 5 - 5915116800000 * X ^ 6 + 6582784000000 * X ^ 7 + 3727360000000 * X ^ 8) * T ^ 3 := by
+  have h := modk_d T (T ^ 2) (T ^ 3) ((256 - 9419 * X ^ 2 + 6400 * X ^ 4) * derivative ℚ ((256 - 9419 * X ^ 2 + 6400 * X ^ 4) * derivative ℚ ((1) * G))) (256 - 9419 * X ^ 2 + 6400 * X ^ 4) (131072 - 2833664 * X - 7683576 * X ^ 2 + 32664080 * X ^ 3 + 49197040 * X ^ 4 - 29376000 * X ^ 5 - 41472000 * X ^ 6) (-22784 - 1101320 * X + 10113082 * X ^ 2 - 122065460 * X ^ 3 - 123696800 * X ^ 4 + 132352000 * X ^ 5 + 107520000 * X ^ 6) (-1831680 + 32218800 * X + 155978640 * X ^ 2 + 61296600 * X ^ 3 - 166176000 * X ^ 4 - 103680000 * X ^ 5) (1715200 - 26721000 * X - 161535850 * X ^ 2 - 55790000 * X ^ 3 + 176640000 * X ^ 4 + 89600000 * X ^ 5) (-2833664 - 15367152 * X + 97992240 * X ^ 2 + 196788160 * X ^ 3 - 146880000 * X ^ 4 - 248832000 * X ^ 5) (-1101320 + 20226164 * X - 366196380 * X ^ 2 - 494787200 * X ^ 3 + 661760000 * X ^ 4 + 645120000 * X ^ 5) (32218800 + 311957280 * X + 183889800 * X ^ 2 - 664704000 * X ^ 3 - 518400000 * X ^ 4) (-26721000 - 323071700 * X - 167370000 * X ^ 2 + 706560000 * X ^ 3 + 448000000 * X ^ 4) (256 + 232 * X - 1470 * X ^ 2 - 1920 * X ^ 3) (280 - 789 * X + 7340 * X ^ 2 + 4800 * X ^ 3) (-3600 - 9405 * X - 4800 * X ^ 2) (3000 + 10450 * X + 4000 * X ^ 2) (720 * X + 1548 * X ^ 2 - 2384 * X ^ 3 - 1280 * X ^ 4) (-208 + 1316 * X + 7804 * X ^ 2 + 640 * X ^ 3) (-1120 - 12230 * X - 4280 * X ^ 2 + 3200 * X ^ 3) (1200 + 10450 * X + 1600 * X ^ 2) (216 * X + 1593 * X ^ 2 - 2220 * X ^ 3 - 384 * X ^ 4) (-216 + 207 * X + 10812 * X ^ 2 - 2232 * X ^ 3 - 1920 * X ^ 4) (-816 - 3855 * X - 1506 * X ^ 2 - 960 * X ^ 3) (840 + 3600 * X - 3060 * X ^ 2 + 4800 * X ^ 3)
+    dl12 dl13 dl14 dl15 (hB1 T G hT hG) (hB2 T G hT hG) (hB3 T G hT hG) (e2 T G hT hG)
+  linear_combination h
+
+set_option maxHeartbeats 3200000 in
+lemma hZ (T G : PowerSeries ℚ) (hT : 25 * T ^ 4 - 35 * T ^ 3 + (7 + 20 * X) * T ^ 2 + (3 - 14 * X) * T - (3 * X - 4 * X ^ 2) = 0) (hG : G = T) : (-2832000 - 3450600 * X + 9600000 * X ^ 2 + 1920000 * X ^ 3) * G + (-7788000 + 6905130 * X + 15139200 * X ^ 2 - 48840000 * X ^ 3 - 23040000 * X ^ 4 + 3072000 * X ^ 5) * derivative ℚ G + (679680 - 18777156 * X + 49523370 * X ^ 2 + 49792800 * X ^ 3 - 84960000 * X ^ 4 - 61440000 * X ^ 5 + 12288000 * X ^ 6) * derivative ℚ (derivative ℚ G) + (181248 - 679680 * X - 7283052 * X ^ 2 + 25171285 * X ^ 3 + 27136800 * X ^ 4 - 23020160 * X ^ 5 - 15360000 * X ^ 6 + 4096000 * X ^ 7) * derivative ℚ (derivative ℚ (derivative ℚ G)) = -991200 - 1207710 * X + 3360000 * X ^ 2 + 672000 * X ^ 3 := by
+  have h : (-185597952000 - 226138521600 * X + 14286544896000 * X ^ 2 + 16766444236800 * X ^ 3 - 306824299152000 * X ^ 4 - 326694995826600 * X ^ 5 + 1224580848000000 * X ^ 6 + 592644551040000 * X ^ 7 - 1273405440000000 * X ^ 8 - 372817920000000 * X ^ 9 + 393216000000000 * X ^ 10 + 78643200000000 * X ^ 11) * ((1) * G) + (1420621824 + 1767713280 * X + 74885028000 * X ^ 2 - 520005928220 * X ^ 3 - 778221273600 * X ^ 4 + 845678658240 * X ^ 5 + 1065960960000 * X ^ 6 - 804473856000 * X ^ 7 - 540672000000 * X ^ 8 + 229376000000 * X ^ 9) * ((256 - 9419 * X ^ 2 + 6400 * X ^ 4) * derivative ℚ ((1) * G)) + (679680 + 21234756 * X - 100521300 * X ^ 2 - 140215200 * X ^ 3 + 155112960 * X ^ 4 + 122880000 * X ^ 5 - 36864000 * X ^ 6) * ((256 - 9419 * X ^ 2 + 6400 * X ^ 4) * derivative ℚ ((256 - 9419 * X ^ 2 + 6400 * X ^ 4) * derivative ℚ ((1) * G))) + (708 - 2655 * X - 2400 * X ^ 2 + 640 * X ^ 3) * ((256 - 9419 * X ^ 2 + 6400 * X ^ 4) * derivative ℚ ((256 - 9419 * X ^ 2 + 6400 * X ^ 4) * derivative ℚ ((256 - 9419 * X ^ 2 + 6400 * X ^ 4) * derivative ℚ ((1) * G)))) = -64959283200 - 79148482560 * X + 5000290713600 * X ^ 2 + 5868255482880 * X ^ 3 - 107388504703200 * X ^ 4 - 114343248539310 * X ^ 5 + 428603296800000 * X ^ 6 + 207425592864000 * X ^ 7 - 445691904000000 * X ^ 8 - 130486272000000 * X ^ 9 + 137625600000000 * X ^ 10 + 27525120000000 * X ^ 11 := by
+    linear_combination (-185597952000 - 226138521600 * X + 14286544896000 * X ^ 2 + 16766444236800 * X ^ 3 - 306824299152000 * X ^ 4 - 326694995826600 * X ^ 5 + 1224580848000000 * X ^ 6 + 592644551040000 * X ^ 7 - 1273405440000000 * X ^ 8 - 372817920000000 * X ^ 9 + 393216000000000 * X ^ 10 + 78643200000000 * X ^ 11) * e0 T G hT hG + (1420621824 + 1767713280 * X + 74885028000 * X ^ 2 - 520005928220 * X ^ 3 - 778221273600 * X ^ 4 + 845678658240 * X ^ 5 + 1065960960000 * X ^ 6 - 804473856000 * X ^ 7 - 540672000000 * X ^ 8 + 229376000000 * X ^ 9) * e1 T G hT hG + (679680 + 21234756 * X - 100521300 * X ^ 2 - 140215200 * X ^ 3 + 155112960 * X ^ 4 + 122880000 * X ^ 5 - 36864000 * X ^ 6) * e2 T G hT hG + (708 - 2655 * X - 2400 * X ^ 2 + 640 * X ^ 3) * e3 T G hT hG
+  simp only [map_add, map_sub, map_neg, map_zero, Derivation.leibniz, Derivation.leibniz_pow, derivative_X,
+    smul_eq_mul, nsmul_eq_mul, Nat.cast_ofNat, dOfNat, Derivation.map_natCast, Derivation.map_one_eq_zero,
+    Nat.reduceSub, pow_one] at h
+  have hm : (X ^ 0 * (65536 - 4822528 * X ^ 2 + 91994361 * X ^ 4 - 120563200 * X ^ 6 + 40960000 * X ^ 8)) * ((-2832000 - 3450600 * X + 9600000 * X ^ 2 + 1920000 * X ^ 3) * G + (-7788000 + 6905130 * X + 15139200 * X ^ 2 - 48840000 * X ^ 3 - 23040000 * X ^ 4 + 3072000 * X ^ 5) * derivative ℚ G + (679680 - 18777156 * X + 49523370 * X ^ 2 + 49792800 * X ^ 3 - 84960000 * X ^ 4 - 61440000 * X ^ 5 + 12288000 * X ^ 6) * derivative ℚ (derivative ℚ G) + (181248 - 679680 * X - 7283052 * X ^ 2 + 25171285 * X ^ 3 + 27136800 * X ^ 4 - 23020160 * X ^ 5 - 15360000 * X ^ 6 + 4096000 * X ^ 7) * derivative ℚ (derivative ℚ (derivative ℚ G)) - (-991200 - 1207710 * X + 3360000 * X ^ 2 + 672000 * X ^ 3)) = 0 := by
+    linear_combination h
+  have := (mul_eq_zero.mp hm).resolve_left nz_c
+  linear_combination this
+
+set_option maxHeartbeats 3200000 in
+lemma hT3 (T G : PowerSeries ℚ) (hT : 25 * T ^ 4 - 35 * T ^ 3 + (7 + 20 * X) * T ^ 2 + (3 - 14 * X) * T - (3 * X - 4 * X ^ 2) = 0) (hG : G = T) : (489273420000 * X ^ 3 - 433778616000 * X ^ 4) * G + (1345501905000 * X ^ 3 - 1733090975400 * X ^ 4 + 4172408544000 * X ^ 5 - 2981951731200 * X ^ 6) * derivative ℚ G + (-117425620800 * X ^ 3 - 1138533195660 * X ^ 4 - 1501458939600 * X ^ 5 + 14050953096000 * X ^ 6 - 17647571788800 * X ^ 7) * derivative ℚ (derivative ℚ G) + (-31313498880 * X ^ 3 + 146016700416 * X ^ 4 - 4483262401680 * X ^ 5 + 5851459032536 * X ^ 6 + 6875390688000 * X ^ 7 - 11602288793600 * X ^ 8) * derivative ℚ (derivative ℚ (derivative ℚ G)) + (30632912640 * X ^ 4 - 61010825216 * X ^ 5 - 1127075797485 * X ^ 6 + 2244769385584 * X ^ 7 + 765822816000 * X ^ 8 - 1525270630400 * X ^ 9) * derivative ℚ (derivative ℚ (derivative ℚ (derivative ℚ G))) - (171245697000 * X ^ 3 - 151822515600 * X ^ 4) = 0 := by
+  have h0 := hZ T G hT hG
+  have hp1 : (-2832000 - 3450600 * X + 9600000 * X ^ 2 + 1920000 * X ^ 3) * G + (-7788000 + 6905130 * X + 15139200 * X ^ 2 - 48840000 * X ^ 3 - 23040000 * X ^ 4 + 3072000 * X ^ 5) * derivative ℚ G + (679680 - 18777156 * X + 49523370 * X ^ 2 + 49792800 * X ^ 3 - 84960000 * X ^ 4 - 61440000 * X ^ 5 + 12288000 * X ^ 6) * derivative ℚ (derivative ℚ G) + (181248 - 679680 * X - 7283052 * X ^ 2 + 25171285 * X ^ 3 + 27136800 * X ^ 4 - 23020160 * X ^ 5 - 15360000 * X ^ 6 + 4096000 * X ^ 7) * derivative ℚ (derivative ℚ (derivative ℚ G)) = -991200 - 1207710 * X + 3360000 * X ^ 2 + 672000 * X ^ 3 := by linear_combination h0
+  have h1 := ord3_d G (-2832000 - 3450600 * X + 9600000 * X ^ 2 + 1920000 * X ^ 3) (-3450600 + 19200000 * X + 5760000 * X ^ 2) (-7788000 + 6905130 * X + 15139200 * X ^ 2 - 48840000 * X ^ 3 - 23040000 * X ^ 4 + 3072000 * X ^ 5) (6905130 + 30278400 * X - 146520000 * X ^ 2 - 92160000 * X ^ 3 + 15360000 * X ^ 4) (679680 - 18777156 * X + 49523370 * X ^ 2 + 49792800 * X ^ 3 - 84960000 * X ^ 4 - 61440000 * X ^ 5 + 12288000 * X ^ 6) (-18777156 + 99046740 * X + 149378400 * X ^ 2 - 339840000 * X ^ 3 - 307200000 * X ^ 4 + 73728000 * X ^ 5) (181248 - 679680 * X - 7283052 * X ^ 2 + 25171285 * X ^ 3 + 27136800 * X ^ 4 - 23020160 * X ^ 5 - 15360000 * X ^ 6 + 4096000 * X ^ 7) (-679680 - 14566104 * X + 75513855 * X ^ 2 + 108547200 * X ^ 3 - 115100800 * X ^ 4 - 92160000 * X ^ 5 + 28672000 * X ^ 6) (-991200 - 1207710 * X + 3360000 * X ^ 2 + 672000 * X ^ 3) (-1207710 + 6720000 * X + 2016000 * X ^ 2) dl1 dl2 dl3 dl4 dl5 hp1
+  have hm : (X ^ 0 * (708 - 2655 * X - 2400 * X ^ 2 + 640 * X ^ 3)) * ((489273420000 * X ^ 3 - 433778616000 * X ^ 4) * G + (1345501905000 * X ^ 3 - 1733090975400 * X ^ 4 + 4172408544000 * X ^ 5 - 2981951731200 * X ^ 6) * derivative ℚ G + (-117425620800 * X ^ 3 - 1138533195660 * X ^ 4 - 1501458939600 * X ^ 5 + 14050953096000 * X ^ 6 - 17647571788800 * X ^ 7) * derivative ℚ (derivative ℚ G) + (-31313498880 * X ^ 3 + 146016700416 * X ^ 4 - 4483262401680 * X ^ 5 + 5851459032536 * X ^ 6 + 6875390688000 * X ^ 7 - 11602288793600 * X ^ 8) * derivative ℚ (derivative ℚ (derivative ℚ G)) + (30632912640 * X ^ 4 - 61010825216 * X ^ 5 - 1127075797485 * X ^ 6 + 2244769385584 * X ^ 7 + 765822816000 * X ^ 8 - 1525270630400 * X ^ 9) * derivative ℚ (derivative ℚ (derivative ℚ (derivative ℚ G))) - (171245697000 * X ^ 3 - 151822515600 * X ^ 4)) = 0 := by
+    linear_combination (-122318355 * X ^ 3 + 570377736 * X ^ 4) * h0 + (119659815 * X ^ 4 - 238323536 * X ^ 5) * h1
+  exact (mul_eq_zero.mp hm).resolve_left nz_g
+
+set_option maxHeartbeats 3200000 in
+lemma hTC (T G : PowerSeries ℚ) (hT : 25 * T ^ 4 - 35 * T ^ 3 + (7 + 20 * X) * T ^ 2 + (3 - 14 * X) * T - (3 * X - 4 * X ^ 2) = 0) (hG : G = T) : C (489273420000 : ℚ) * (X ^ 3 * (G)) + C (-433778616000 : ℚ) * (X ^ 4 * (G)) + C (-246424473600 : ℚ) * (X ^ 0 * (X * derivative ℚ G)) + C (775523972928 : ℚ) * (X ^ 1 * (X * derivative ℚ G)) + C (279965082210 : ℚ) * (X ^ 2 * (X * derivative ℚ G)) + C (-1997330284232 : ℚ) * (X ^ 3 * (X * derivative ℚ G)) + C (-722700072000 : ℚ) * (X ^ 4 * (X * derivative ℚ G)) + C (612666252800 : ℚ) * (X ^ 5 * (X * derivative ℚ G)) + C (430902535680 : ℚ) * (X ^ 0 * (X * derivative ℚ (X * derivative ℚ G))) + C (-1226594799424 : ℚ) * (X ^ 1 * (X * derivative ℚ (X * derivative ℚ G))) + C (-86579762955 : ℚ) * (X ^ 2 * (X * derivative ℚ (X * derivative ℚ G))) + C (5636627204216 : ℚ) * (X ^ 3 * (X * derivative ℚ (X * derivative ℚ G))) + C (1848832008000 : ℚ) * (X ^ 4 * (X * derivative ℚ (X * derivative ℚ G))) + C (381317657600 : ℚ) * (X ^ 5 * (X * derivative ℚ (X * derivative ℚ G))) + C (-215110974720 : ℚ) * (X ^ 0 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) + C (512081651712 : ℚ) * (X ^ 1 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) + C (2279192383230 : ℚ) * (X ^ 2 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) + C (-7617157280968 : ℚ) * (X ^ 3 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) + C (2280453792000 : ℚ) * (X ^ 4 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) + C (-2450665011200 : ℚ) * (X ^ 5 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) + C (30632912640 : ℚ) * (X ^ 0 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G))))) + C (-61010825216 : ℚ) * (X ^ 1 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G))))) + C (-1127075797485 : ℚ) * (X ^ 2 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G))))) + C (2244769385584 : ℚ) * (X ^ 3 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G))))) + C (765822816000 : ℚ) * (X ^ 4 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G))))) + C (-1525270630400 : ℚ) * (X ^ 5 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G))))) - (C (171245697000 : ℚ) * X ^ 3 + C (-151822515600 : ℚ) * X ^ 4) = 0 := by
+  have h := hT3 T G hT hG
+  simp only [map_ofNat, map_neg, map_one, map_zero]
+  linear_combination h + (430902535680 - 1226594799424 * X - 86579762955 * X ^ 2 + 5636627204216 * X ^ 3 + 1848832008000 * X ^ 4 + 381317657600 * X ^ 5) * theta2 G + (-215110974720 + 512081651712 * X + 2279192383230 * X ^ 2 - 7617157280968 * X ^ 3 + 2280453792000 * X ^ 4 - 2450665011200 * X ^ 5) * theta3 G + (30632912640 - 61010825216 * X - 1127075797485 * X ^ 2 + 2244769385584 * X ^ 3 + 765822816000 * X ^ 4 - 1525270630400 * X ^ 5) * theta4 G
+
+set_option maxHeartbeats 3200000 in
+lemma hrec (T G : PowerSeries ℚ) (hT : 25 * T ^ 4 - 35 * T ^ 3 + (7 + 20 * X) * T ^ 2 + (3 - 14 * X) * T - (3 * X - 4 * X ^ 2) = 0) (hG : G = T) (N : ℕ) : ((-246424473600) * ((N : ℚ) + 5) ^ 1 + (430902535680) * ((N : ℚ) + 5) ^ 2 + (-215110974720) * ((N : ℚ) + 5) ^ 3 + (30632912640) * ((N : ℚ) + 5) ^ 4) * coeff (N + 5) G + ((-2575211249280) * ((N : ℚ) + 5) ^ 0 + (5009001827776) * ((N : ℚ) + 5) ^ 1 + (-3128904705856) * ((N : ℚ) + 5) ^ 2 + (756124952576) * ((N : ℚ) + 5) ^ 3 + (-61010825216) * ((N : ℚ) + 5) ^ 4) * coeff (N + 4) G + ((-37173001041840) * ((N : ℚ) + 5) ^ 0 + (64043018252310) * ((N : ℚ) + 5) ^ 1 + (-40811553201975) * ((N : ℚ) + 5) ^ 2 + (11295798763110) * ((N : ℚ) + 5) ^ 3 + (-1127075797485) * ((N : ℚ) + 5) ^ 4) * coeff (N + 3) G + ((444700475929080) * ((N : ℚ) + 5) ^ 0 + (-483915433738736) * ((N : ℚ) + 5) ^ 1 + (195408589554464) * ((N : ℚ) + 5) ^ 2 + (-34554389907976) * ((N : ℚ) + 5) ^ 3 + (2244769385584) * ((N : ℚ) + 5) ^ 4) * coeff (N + 2) G + ((82139932008000) * ((N : ℚ) + 5) ^ 0 + (-102102215016000) * ((N : ℚ) + 5) ^ 1 + (48002376840000) * ((N : ℚ) + 5) ^ 2 + (-9972711264000) * ((N : ℚ) + 5) ^ 3 + (765822816000) * ((N : ℚ) + 5) ^ 4) * coeff (N + 1) G + ((-640491407424000) * ((N : ℚ) + 5) ^ 0 + (575634929036800) * ((N : ℚ) + 5) ^ 1 + (-191649301734400) * ((N : ℚ) + 5) ^ 2 + (28054747596800) * ((N : ℚ) + 5) ^ 3 + (-1525270630400) * ((N : ℚ) + 5) ^ 4) * coeff (N + 0) G = 0 := by
+  have h := congrArg (coeff (N + 5)) (hTC T G hT hG)
+  have e3_0 : coeff (N + 5) (X ^ 3 * (G)) = ((N : ℚ) + 2) ^ 0 * coeff (N + 2) G := by
+    rw [show N + 5 = N + 2 + 3 from rfl, coeff_X_pow_mul]
+    push_cast
     ring
+  have e4_0 : coeff (N + 5) (X ^ 4 * (G)) = ((N : ℚ) + 1) ^ 0 * coeff (N + 1) G := by
+    rw [show N + 5 = N + 1 + 4 from rfl, coeff_X_pow_mul]
+    push_cast
+    ring
+  have e0_1 : coeff (N + 5) (X ^ 0 * (X * derivative ℚ G)) = ((N : ℚ) + 5) ^ 1 * coeff (N + 5) G := by
+    rw [show N + 5 = N + 5 + 0 from rfl, coeff_X_pow_mul, coeff_theta]
+    push_cast
+    ring
+  have e1_1 : coeff (N + 5) (X ^ 1 * (X * derivative ℚ G)) = ((N : ℚ) + 4) ^ 1 * coeff (N + 4) G := by
+    rw [show N + 5 = N + 4 + 1 from rfl, coeff_X_pow_mul, coeff_theta]
+    push_cast
+    ring
+  have e2_1 : coeff (N + 5) (X ^ 2 * (X * derivative ℚ G)) = ((N : ℚ) + 3) ^ 1 * coeff (N + 3) G := by
+    rw [show N + 5 = N + 3 + 2 from rfl, coeff_X_pow_mul, coeff_theta]
+    push_cast
+    ring
+  have e3_1 : coeff (N + 5) (X ^ 3 * (X * derivative ℚ G)) = ((N : ℚ) + 2) ^ 1 * coeff (N + 2) G := by
+    rw [show N + 5 = N + 2 + 3 from rfl, coeff_X_pow_mul, coeff_theta]
+    push_cast
+    ring
+  have e4_1 : coeff (N + 5) (X ^ 4 * (X * derivative ℚ G)) = ((N : ℚ) + 1) ^ 1 * coeff (N + 1) G := by
+    rw [show N + 5 = N + 1 + 4 from rfl, coeff_X_pow_mul, coeff_theta]
+    push_cast
+    ring
+  have e5_1 : coeff (N + 5) (X ^ 5 * (X * derivative ℚ G)) = ((N : ℚ) + 0) ^ 1 * coeff (N + 0) G := by
+    rw [show N + 5 = N + 0 + 5 from rfl, coeff_X_pow_mul, coeff_theta]
+    push_cast
+    ring
+  have e0_2 : coeff (N + 5) (X ^ 0 * (X * derivative ℚ (X * derivative ℚ G))) = ((N : ℚ) + 5) ^ 2 * coeff (N + 5) G := by
+    rw [show N + 5 = N + 5 + 0 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e1_2 : coeff (N + 5) (X ^ 1 * (X * derivative ℚ (X * derivative ℚ G))) = ((N : ℚ) + 4) ^ 2 * coeff (N + 4) G := by
+    rw [show N + 5 = N + 4 + 1 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e2_2 : coeff (N + 5) (X ^ 2 * (X * derivative ℚ (X * derivative ℚ G))) = ((N : ℚ) + 3) ^ 2 * coeff (N + 3) G := by
+    rw [show N + 5 = N + 3 + 2 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e3_2 : coeff (N + 5) (X ^ 3 * (X * derivative ℚ (X * derivative ℚ G))) = ((N : ℚ) + 2) ^ 2 * coeff (N + 2) G := by
+    rw [show N + 5 = N + 2 + 3 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e4_2 : coeff (N + 5) (X ^ 4 * (X * derivative ℚ (X * derivative ℚ G))) = ((N : ℚ) + 1) ^ 2 * coeff (N + 1) G := by
+    rw [show N + 5 = N + 1 + 4 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e5_2 : coeff (N + 5) (X ^ 5 * (X * derivative ℚ (X * derivative ℚ G))) = ((N : ℚ) + 0) ^ 2 * coeff (N + 0) G := by
+    rw [show N + 5 = N + 0 + 5 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e0_3 : coeff (N + 5) (X ^ 0 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) = ((N : ℚ) + 5) ^ 3 * coeff (N + 5) G := by
+    rw [show N + 5 = N + 5 + 0 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e1_3 : coeff (N + 5) (X ^ 1 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) = ((N : ℚ) + 4) ^ 3 * coeff (N + 4) G := by
+    rw [show N + 5 = N + 4 + 1 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e2_3 : coeff (N + 5) (X ^ 2 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) = ((N : ℚ) + 3) ^ 3 * coeff (N + 3) G := by
+    rw [show N + 5 = N + 3 + 2 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e3_3 : coeff (N + 5) (X ^ 3 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) = ((N : ℚ) + 2) ^ 3 * coeff (N + 2) G := by
+    rw [show N + 5 = N + 2 + 3 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e4_3 : coeff (N + 5) (X ^ 4 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) = ((N : ℚ) + 1) ^ 3 * coeff (N + 1) G := by
+    rw [show N + 5 = N + 1 + 4 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e5_3 : coeff (N + 5) (X ^ 5 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G)))) = ((N : ℚ) + 0) ^ 3 * coeff (N + 0) G := by
+    rw [show N + 5 = N + 0 + 5 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e0_4 : coeff (N + 5) (X ^ 0 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G))))) = ((N : ℚ) + 5) ^ 4 * coeff (N + 5) G := by
+    rw [show N + 5 = N + 5 + 0 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e1_4 : coeff (N + 5) (X ^ 1 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G))))) = ((N : ℚ) + 4) ^ 4 * coeff (N + 4) G := by
+    rw [show N + 5 = N + 4 + 1 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e2_4 : coeff (N + 5) (X ^ 2 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G))))) = ((N : ℚ) + 3) ^ 4 * coeff (N + 3) G := by
+    rw [show N + 5 = N + 3 + 2 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e3_4 : coeff (N + 5) (X ^ 3 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G))))) = ((N : ℚ) + 2) ^ 4 * coeff (N + 2) G := by
+    rw [show N + 5 = N + 2 + 3 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e4_4 : coeff (N + 5) (X ^ 4 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G))))) = ((N : ℚ) + 1) ^ 4 * coeff (N + 1) G := by
+    rw [show N + 5 = N + 1 + 4 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have e5_4 : coeff (N + 5) (X ^ 5 * (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ (X * derivative ℚ G))))) = ((N : ℚ) + 0) ^ 4 * coeff (N + 0) G := by
+    rw [show N + 5 = N + 0 + 5 from rfl, coeff_X_pow_mul, coeff_theta, coeff_theta, coeff_theta, coeff_theta]
+    push_cast
+    ring
+  have s3 : coeff (N + 5) (X ^ 3 : PowerSeries ℚ) = 0 := by
+    rw [coeff_X_pow, if_neg (by omega)]
+  have s4 : coeff (N + 5) (X ^ 4 : PowerSeries ℚ) = 0 := by
+    rw [coeff_X_pow, if_neg (by omega)]
+  simp only [map_add, map_sub, coeff_C_mul, e3_0, e4_0, e0_1, e1_1, e2_1, e3_1, e4_1, e5_1, e0_2, e1_2, e2_2, e3_2, e4_2, e5_2, e0_3, e1_3, e2_3, e3_3, e4_3, e5_3, e0_4, e1_4, e2_4, e3_4, e4_4, e5_4, s3, s4, map_zero, mul_zero, sub_zero, add_zero] at h
+  linear_combination h
 
-private theorem increase (S : ℚ⟦X⟧) (b : ℕ) (P : Poly) (hp : d*v^b*S=ev P) :
-    d*v^(b+2)*E S=ev (step b P) := by
-  have dd : E d=ev pd.derivative*E t := by
-    conv_lhs => rw [← eval_d]
-    rw [Derivation.map_aeval,smul_eq_mul]
-  have dv : E v=ev pv.derivative*E t := by
-    conv_lhs => rw [← eval_v]
-    rw [Derivation.map_aeval,smul_eq_mul]
-  have h := congrArg E hp
-  simp only [Derivation.leibniz,Derivation.map_aeval,smul_eq_mul,dd] at h
-  have hw := weighted_power b
-  rw [dv] at hw
-  simp only [step,map_mul,map_sub,map_natCast,eval_d,eval_v,eval_r,pow_add]
-  linear_combination v^2*h - S*d*v*hw -
-    r*(v*ev pd.derivative+(b:ℚ⟦X⟧)*d*ev pv.derivative)*hp +
-    (v*ev P.derivative - S*v^b*(v*ev pd.derivative+(b:ℚ⟦X⟧)*d*ev pv.derivative))*velocity
+set_option maxHeartbeats 3200000 in
+lemma aux : ∀ G : ℚ⟦X⟧, 25 * G ^ 4 - 35 * G ^ 3 + (7 + 20 * X) * G ^ 2 + (3 - 14 * X) * G - (3 * X - 4 * X ^ 2) = 0 →
+    ∀ n : ℕ, 5 ≤ n →
+      3840 * (n : ℚ) * (7977321 * (n : ℚ) - 32086520) * ((n : ℚ) - 1) * ((n : ℚ) - 2) * coeff n G -
+        64 * ((n : ℚ) - 1) * ((n : ℚ) - 2) * (953294144 * (n : ℚ) ^ 2 - 8954569952 * (n : ℚ) + 20118837885) * coeff (n - 1) G -
+        15 * ((n : ℚ) - 2) * (75138386499 * (n : ℚ) ^ 3 - 602776477876 * (n : ℚ) ^ 2 + 1515217257713 * (n : ℚ) - 1239100034728) * coeff (n - 2) G +
+        8 * (280596173198 * (n : ℚ) ^ 4 - 4319298738497 * (n : ℚ) ^ 3 + 24426073694308 * (n : ℚ) ^ 2 - 60489429217342 * (n : ℚ) + 55587559491135) * coeff (n - 3) G +
+        24000 * (2 * (n : ℚ) - 9) * (15954642 * (n : ℚ) ^ 3 - 135968929 * (n : ℚ) ^ 2 + 388189337 * (n : ℚ) - 380277463) * coeff (n - 4) G -
+        12800 * (29790442 * (n : ℚ) - 101087659) * ((n : ℚ) - 5) * (2 * (n : ℚ) - 9) * (2 * (n : ℚ) - 11) * coeff (n - 5) G = 0 := by
+  intro G hT n hn
+  obtain ⟨N, rfl⟩ : ∃ N, n = N + 5 := ⟨n - 5, by omega⟩
+  have h := hrec G G hT rfl N
+  have t1 : N + 5 - 1 = N + 4 := by omega
+  have t2 : N + 5 - 2 = N + 3 := by omega
+  have t3 : N + 5 - 3 = N + 2 := by omega
+  have t4 : N + 5 - 4 = N + 1 := by omega
+  have t5 : N + 5 - 5 = N + 0 := by omega
+  simp only [t1, t2, t3, t4, t5]
+  push_cast
+  linear_combination h
 
-theorem weighted_iter (j : ℕ) : d*v^(2*j)*iter F j=ev (basis j) := by
+end OMA.P392211
+
+namespace OMA.W392211
+
+open PowerSeries OMA.S_oeis_a392211
+
+/-- the right-hand side of the fixed point form 3 * S = N S of the quartic -/
+noncomputable def N (S : ℚ⟦X⟧) : ℚ⟦X⟧ :=
+  3 * X - 4 * X ^ 2 + 14 * X * S - (7 + 20 * X) * S ^ 2 + 35 * S ^ 3 - 25 * S ^ 4
+
+noncomputable def Psi (S T : ℚ⟦X⟧) : ℚ⟦X⟧ :=
+  14 * X - (7 + 20 * X) * (S + T) + 35 * (S ^ 2 + S * T + T ^ 2)
+    - 25 * (S ^ 3 + S ^ 2 * T + S * T ^ 2 + T ^ 3)
+
+lemma N_sub (S T : ℚ⟦X⟧) : N S - N T = (S - T) * Psi S T := by
+  unfold N Psi
+  ring
+
+lemma quartic_eq (S : ℚ⟦X⟧) : quartic S = 3 * S - N S := by
+  unfold quartic N
+  ring
+
+lemma X_dvd_Psi (S T : ℚ⟦X⟧) (hS : constantCoeff S = 0) (hT : constantCoeff T = 0) :
+    X ∣ Psi S T := by
+  rw [X_dvd_iff]
+  unfold Psi
+  simp [hS, hT]
+
+lemma c3 : (3 : ℚ⟦X⟧) * C (3⁻¹ : ℚ) = 1 := by
+  rw [show (3 : ℚ⟦X⟧) = C (3 : ℚ) from (map_ofNat C 3).symm, ← map_mul]
+  norm_num
+
+noncomputable def Phi (S : ℚ⟦X⟧) : ℚ⟦X⟧ := C (3⁻¹ : ℚ) * N S
+
+lemma three_Phi (S : ℚ⟦X⟧) : 3 * Phi S = N S := by
+  unfold Phi
+  rw [← mul_assoc, c3, one_mul]
+
+lemma constPhi (S : ℚ⟦X⟧) (hS : constantCoeff S = 0) : constantCoeff (Phi S) = 0 := by
+  unfold Phi N
+  simp [hS]
+
+lemma Phi_dvd (S T : ℚ⟦X⟧) (hS : constantCoeff S = 0) (hT : constantCoeff T = 0) (k : ℕ)
+    (h : X ^ k ∣ S - T) : X ^ (k + 1) ∣ Phi S - Phi T := by
+  have e : Phi S - Phi T = C (3⁻¹ : ℚ) * ((S - T) * Psi S T) := by
+    rw [← N_sub]
+    unfold Phi
+    ring
+  rw [e, pow_succ]
+  exact Dvd.dvd.mul_left (mul_dvd_mul h (X_dvd_Psi S T hS hT)) _
+
+/-- the iterates of the fixed point map -/
+noncomputable def Sk (k : ℕ) : ℚ⟦X⟧ := Phi^[k] 0
+
+lemma Sk_zero : Sk 0 = 0 := rfl
+
+lemma Sk_succ (k : ℕ) : Sk (k + 1) = Phi (Sk k) := Function.iterate_succ_apply' Phi k 0
+
+lemma Sk_const (k : ℕ) : constantCoeff (Sk k) = 0 := by
+  induction k with
+  | zero =>
+    rw [Sk_zero]
+    exact map_zero _
+  | succ k ih =>
+    rw [Sk_succ]
+    exact constPhi _ ih
+
+lemma Sk_step (k : ℕ) : X ^ k ∣ Sk (k + 1) - Sk k := by
+  induction k with
+  | zero => simp
+  | succ k ih =>
+    have h := Phi_dvd (Sk (k + 1)) (Sk k) (Sk_const _) (Sk_const _) k ih
+    rw [← Sk_succ (k + 1), ← Sk_succ k] at h
+    exact h
+
+lemma Sk_le (k j : ℕ) : X ^ k ∣ Sk (k + j) - Sk k := by
   induction j with
-  | zero => simpa only [Nat.mul_zero,pow_zero,mul_one,iter,basis] using eval_F.symm
+  | zero => simp
   | succ j ih =>
-    rw [Nat.mul_succ]
-    exact increase _ _ _ ih
+    have h1 : X ^ k ∣ Sk (k + j + 1) - Sk (k + j) :=
+      Dvd.dvd.trans (pow_dvd_pow X (Nat.le_add_right k j)) (Sk_step (k + j))
+    have e : Sk (k + (j + 1)) - Sk k = (Sk (k + j + 1) - Sk (k + j)) + (Sk (k + j) - Sk k) := by
+      rw [← Nat.add_assoc]
+      ring
+    rw [e]
+    exact dvd_add h1 ih
 
-def scaled (j : ℕ) : Poly := pv^(8-2*j)*basis j
+/-- the solution of the quartic with zero constant term -/
+noncomputable def Sol : ℚ⟦X⟧ := mk fun n => coeff n (Sk (n + 1))
 
-theorem fixed_weight (j : ℕ) (hj : j ≤ 4) : (d*v^8)*iter F j=ev (scaled j) := by
-  rw [scaled,map_mul,map_pow,eval_v,← weighted_iter j]
-  calc
-    _ = d*(v^(8-2*j)*v^(2*j))*iter F j := by
-      rw [← pow_add,show 8-2*j+2*j=8 by omega]
-    _ = _ := by ring
+lemma Sol_approx (k : ℕ) : X ^ k ∣ Sol - Sk k := by
+  rw [X_pow_dvd_iff]
+  intro m hm
+  obtain ⟨j, rfl⟩ : ∃ j, k = m + 1 + j := ⟨k - (m + 1), by omega⟩
+  have h := (X_pow_dvd_iff.mp (Sk_le (m + 1) j)) m (Nat.lt_succ_self m)
+  rw [map_sub] at h
+  rw [map_sub, Sol, coeff_mk]
+  linarith
 
-def combine {R : Type*} [Ring R] (f : ℕ → R) (j : ℕ) : List ℤ → R
-  | [] => 0
-  | c::cs => (c:R)*f j+combine f (j+1) cs
+lemma Sol_const : constantCoeff Sol = 0 := by
+  rw [← coeff_zero_eq_constantCoeff_apply, Sol, coeff_mk, coeff_zero_eq_constantCoeff_apply]
+  exact Sk_const 1
 
-theorem combine_weight (j : ℕ) (cs : List ℤ) (hlen : j+cs.length≤5) :
-    (d*v^8)*combine (iter F) j cs=ev (combine scaled j cs) := by
-  induction cs generalizing j with
-  | nil => simp [combine]
-  | cons c cs ih =>
-    simp only [List.length_cons] at hlen
-    simp only [combine,map_add,map_mul,map_intCast,mul_add]
-    rw [mul_left_comm (d*v^8),fixed_weight j (by omega),ih (j+1) (by omega)]
+lemma Sol_fix : Phi Sol = Sol := by
+  have h : ∀ k : ℕ, X ^ (k + 1) ∣ Phi Sol - Sol := by
+    intro k
+    have h1 := Phi_dvd Sol (Sk k) Sol_const (Sk_const k) k (Sol_approx k)
+    have h2 := Sol_approx (k + 1)
+    rw [Sk_succ] at h2
+    have e : Phi Sol - Sol = (Phi Sol - Phi (Sk k)) - (Sol - Phi (Sk k)) := by ring
+    rw [e]
+    exact dvd_sub h1 h2
+  ext n
+  have h' := (X_pow_dvd_iff.mp (h n)) n (Nat.lt_succ_self n)
+  rw [map_sub] at h'
+  linarith
 
-theorem combine_coeff (n j : ℕ) (cs : List ℤ) :
-    coeff n (combine (iter F) j cs)=combine (fun i => (n:ℚ)^i) j cs * coeff n F := by
-  induction cs generalizing j with
-  | nil => simp [combine]
-  | cons c cs ih =>
-    simp only [combine,map_add]
-    rw [← map_intCast (C (R := ℚ)) c,coeff_C_mul,coeff_iter,ih]
-    ring
-
-theorem clear_shift (k l : ℕ) (cs : List ℤ) (h : cs.length≤5) :
-    (d^2)^(k+l)*((d*v^8)*(X^k*combine (iter F) 0 cs)) =
-      ev (pr^k*(pd^2)^l*combine scaled 0 cs) := by
-  rw [map_mul,map_mul,map_pow,map_pow,map_pow,eval_d,eval_r,
-    ← combine_weight 0 cs (by omega)]
-  have hX : X^k*(d^2)^k=r^k := by rw [← mul_pow,parameter_equation]
-  rw [← hX,pow_add]
+lemma Sol_quartic : quartic Sol = 0 := by
+  rw [quartic_eq, ← three_Phi, Sol_fix]
   ring
 
-/-- A constant correction accounts for the low degrees below the recurrence's starting index. -/
-theorem clear_corrected (k l : ℕ) (cs : List ℤ) (e : ℤ) (h : cs.length≤5) :
-    (d^2)^(k+l)*((d*v^8)*(X^k*(combine (iter F) 0 cs-(e:ℚ⟦X⟧)))) =
-      ev (pr^k*(pd^2)^l*(combine scaled 0 cs-(e:Poly)*pd*pv^8)) := by
-  have hc := clear_shift k l cs h
-  simp only [map_mul,map_pow,map_sub,map_intCast,eval_d,eval_r,eval_v] at hc ⊢
-  have hX : X^k*(d^2)^k=r^k := by rw [← mul_pow,parameter_equation]
-  rw [pow_add] at hc ⊢
-  linear_combination hc - (d^2)^l*(d*v^8)*(e:ℚ⟦X⟧)*hX
+lemma uniq (S T : ℚ⟦X⟧) (hS : constantCoeff S = 0) (hT : constantCoeff T = 0)
+    (qS : quartic S = 0) (qT : quartic T = 0) : T = S := by
+  have h : (S - T) * (3 - Psi S T) = 0 := by
+    have e := N_sub S T
+    rw [quartic_eq] at qS qT
+    linear_combination qS - qT + e
+  have hne : (3 - Psi S T) ≠ 0 := by
+    intro h0
+    obtain ⟨c, hc⟩ := X_dvd_Psi S T hS hT
+    have h1 := congrArg constantCoeff h0
+    rw [hc, map_sub, map_mul, constantCoeff_X, zero_mul, sub_zero, map_ofNat] at h1
+    norm_num at h1
+  rcases mul_eq_zero.mp h with h1 | h1
+  · exact (sub_eq_zero.mp h1).symm
+  · exact absurd h1 hne
 
-end
-end A392211
+lemma ne81 : (81 : ℚ⟦X⟧) ≠ 0 := by
+  intro h
+  have h1 := congrArg constantCoeff h
+  rw [map_ofNat, map_zero] at h1
+  norm_num at h1
 
-/-! # Polynomial arithmetic used to check the certificate for A392211 -/
+lemma ne9 : (9 : ℚ⟦X⟧) ≠ 0 := by
+  intro h
+  have h1 := congrArg constantCoeff h
+  rw [map_ofNat, map_zero] at h1
+  norm_num at h1
 
-namespace A392211.Certificate
-open Conjectures.IntegerPolynomial
-open scoped Polynomial
+/-- the quartic with X replaced by -X -/
+noncomputable def qneg (T : ℚ⟦X⟧) : ℚ⟦X⟧ :=
+  25 * T ^ 4 - 35 * T ^ 3 + (7 - 20 * X) * T ^ 2 + (3 + 14 * X) * T + (3 * X + 4 * X ^ 2)
 
-def dn : Coeffs := [1,0,1]
-def vn : Coeffs := [1,0,-15,0,4]
-def rn : Coeffs := [0,1,0,-4]
-def fn : Coeffs := [0,1,1]
-
-theorem dd_value : value dn=pd := by simp [dn,pd,value]; ring
-theorem vv_value : value vn=pv := by simp [vn,pv,value]; ring
-theorem rr_value : value rn=pr := by simp [rn,pr,value]; ring
-theorem ff_value : value fn=pF := by simp [fn,pF,value]; ring
-
-def denseStep (b : ℕ) (p : Coeffs) : Coeffs :=
-  mul rn (add (mul (mul (deriv p) dn) vn)
-    (add (scale (-1) (mul (mul p (deriv dn)) vn))
-      (scale (-(b:ℤ)) (mul (mul p dn) (deriv vn)))))
-
-theorem step_value (b : ℕ) (p : Coeffs) : value (denseStep b p)=step b (value p) := by
-  simp only [denseStep,value_add,value_mul,value_scale,value_deriv,dd_value,vv_value,
-    rr_value,step,Int.cast_neg,Int.cast_one,Int.cast_natCast]
+lemma rescale_quartic (T : ℚ⟦X⟧) : rescale (-1 : ℚ) (qneg T) = quartic (rescale (-1 : ℚ) T) := by
+  unfold qneg quartic
+  simp only [map_add, map_sub, map_mul, map_pow, map_ofNat, rescale_X, map_neg, map_one]
   ring
 
-end A392211.Certificate
-
-/-!
-# The polynomial certificate for Mathar’s A392211 recurrence
-
-Each cᵢ is the coefficient list of the ith shift as a polynomial in X d/dX.
-Below degree five the differential identity has residual terms in degrees
-three and four. The corresponding blocks subtract these terms explicitly.
--/
-
-namespace A392211.RecurrenceCertificate
-open A392211 A392211.Certificate Conjectures.IntegerPolynomial
-noncomputable section
-
-private def vp0 : Coeffs :=
-  [1]
-
-private theorem vp0_value : value vp0=pv^0 := by simp [vp0,value]
-
-private def vp2 : Coeffs :=
-  [1, 0, -30, 0, 233, 0, -120, 0, 16]
-
-private theorem vp2_value : value vp2=pv^2 := by
-  have h := @value_eq vp2 (mul vn vn) (by decide +kernel)
-  simp only [value_mul,vv_value] at h
-  rw [h]
-  ring
-
-private def vp4 : Coeffs :=
-  [1, 0, -60, 0, 1366, 0, -14220, 0, 61521, 0, -56880, 0, 21856, 0, -3840, 0, 256]
-
-private theorem vp4_value : value vp4=pv^4 := by
-  have h := @value_eq vp4 (mul vp2 vp2) (by decide +kernel)
-  simp only [value_mul,vp2_value,vp2_value] at h
-  rw [h]
-  ring
-
-private def vp6 : Coeffs :=
-  [1, 0, -90, 0, 3399, 0, -69300, 0, 813615, 0, -5380650, 0, 17790905, 0, -21522600, 0,
-    13017840, 0, -4435200, 0, 870144, 0, -92160, 0, 4096]
-
-private theorem vp6_value : value vp6=pv^6 := by
-  have h := @value_eq vp6 (mul vp4 vp2) (by decide +kernel)
-  simp only [value_mul,vp4_value,vp2_value] at h
-  rw [h]
-  ring
-
-private def vp8 : Coeffs :=
-  [1, 0, -120, 0, 6332, 0, -192360, 0, 3695398, 0, -46345320, 0, 377153084, 0, -1907683800, 0,
-    5462672545, 0, -7630735200, 0, 6034449344, 0, -2966100480, 0, 946021888, 0, -196976640, 0,
-    25935872, 0, -1966080, 0, 65536]
-
-private theorem vp8_value : value vp8=pv^8 := by
-  have h := @value_eq vp8 (mul vp6 vp2) (by decide +kernel)
-  simp only [value_mul,vp6_value,vp2_value] at h
-  rw [h]
-  ring
-
-private def p0 : Coeffs :=
-  [0, 1, 1]
-
-private theorem basis0 : basis 0=value p0 := ff_value.symm
-
-def s0 : Coeffs :=
-  [0, 1, 1, -120, -120, 6332, 6332, -192360, -192360, 3695398, 3695398, -46345320, -46345320,
-    377153084, 377153084, -1907683800, -1907683800, 5462672545, 5462672545, -7630735200,
-    -7630735200, 6034449344, 6034449344, -2966100480, -2966100480, 946021888, 946021888,
-    -196976640, -196976640, 25935872, 25935872, -1966080, -1966080, 65536, 65536]
-
-theorem scaled0 : scaled 0=value s0 := by
-  have h := @value_eq (mul vp8 p0) s0 (by decide +kernel)
-  simpa only [scaled,Nat.reduceMul,Nat.reduceSub,basis0,value_mul,vp8_value] using h
-
-private def p1 : Coeffs :=
-  [0, 1, 2, -20, -38, 83, 128, -80, -32, 16]
-
-private theorem basis1 : basis 1=value p1 := by
-  rw [show basis 1=step 0 (basis 0) by rfl,basis0,← step_value]
-  exact value_eq (by decide +kernel)
-
-def s1 : Coeffs :=
-  [0, 1, 2, -110, -218, 5282, 10346, -144830, -279314, 2488948, 4698582, -27678210, -50657838,
-    198532334, 346406830, -890132650, -1433858470, 2363584795, 3293311120, -3560530600,
-    -3827750080, 3176517344, 2525284608, -1771405440, -1017526272, 637170688, 256815104,
-    -148305920, -39796736, 21635072, 3473408, -1802240, -131072, 65536]
-
-theorem scaled1 : scaled 1=value s1 := by
-  have h := @value_eq (mul vp6 p1) s1 (by decide +kernel)
-  simpa only [scaled,Nat.reduceMul,Nat.reduceSub,basis1,value_mul,vp6_value] using h
-
-private def p2 : Coeffs :=
-  [0, 1, 4, -20, -108, 206, 1132, -2660, -7236, 12521, 18336, -17840, -7552, 5216, 4608, -1280,
-    -1024, 256]
-
-private theorem basis2 : basis 2=value p2 := by
-  rw [show basis 2=step 2 (basis 1) by rfl,basis1,← step_value]
-  exact value_eq (by decide +kernel)
-
-def s2 : Coeffs :=
-  [0, 1, 4, -80, -348, 2772, 13076, -56560, -279564, 799438, 3780652, -8619280, -33960916,
-    69837284, 204272860, -378536400, -783261380, 1187071545, 1678534880, -1944597600,
-    -1737007360, 1638110144, 1156435456, -817745920, -562419712, 274267648, 192651264,
-    -67133440, -42008576, 11845632, 5111808, -1310720, -262144, 65536]
-
-theorem scaled2 : scaled 2=value s2 := by
-  have h := @value_eq (mul vp4 p2) s2 (by decide +kernel)
-  simpa only [scaled,Nat.reduceMul,Nat.reduceSub,basis2,value_mul,vp4_value] using h
-
-private def p3 : Coeffs :=
-  [0, 1, 8, 40, -104, -591, 640, -8200, -25600, 106515, 265400, -599360, -1208408, 1988555,
-    2427008, -2836640, -1781120, 1041840, 2437120, -1331200, 112640, 125184, -65536, 40960,
-    -32768, 4096]
-
-private theorem basis3 : basis 3=value p3 := by
-  rw [show basis 3=step 4 (basis 2) by rfl,basis2,← step_value]
-  exact value_eq (by decide +kernel)
-
-def s3 : Coeffs :=
-  [0, 1, 8, 10, -344, -1558, 5624, 18730, -69992, 210028, 1195128, -5633850, -15213672,
-    45761894, 103599688, -215057170, -388408024, 623101795, 770618944, -941739880, -798577408,
-    655023584, 816970752, -484291200, -292773888, 204356608, 11190272, -26900480, 2031616,
-    -1957888, 2883584, 163840, -524288, 65536]
-
-theorem scaled3 : scaled 3=value s3 := by
-  have h := @value_eq (mul vp2 p3) s3 (by decide +kernel)
-  simpa only [scaled,Nat.reduceMul,Nat.reduceSub,basis3,value_mul,vp2_value] using h
-
-private def p4 : Coeffs :=
-  [0, 1, 16, 280, 720, 1452, -11248, -128440, -120240, 736438, 1615024, -2364280, -9149584,
-    18919244, 45328816, -108301320, -166613648, 300982545, 366063488, -393648480, -569721856,
-    354689984, 590239744, -598750720, 503422976, -284682752, 339640320, -76226560, -37486592,
-    34455552, -23592960, 4587520, -1048576, 65536]
-
-private theorem basis4 : basis 4=value p4 := by
-  rw [show basis 4=step 6 (basis 3) by rfl,basis3,← step_value]
-  exact value_eq (by decide +kernel)
-
-def s4 : Coeffs :=
-  [0, 1, 16, 280, 720, 1452, -11248, -128440, -120240, 736438, 1615024, -2364280, -9149584,
-    18919244, 45328816, -108301320, -166613648, 300982545, 366063488, -393648480, -569721856,
-    354689984, 590239744, -598750720, 503422976, -284682752, 339640320, -76226560, -37486592,
-    34455552, -23592960, 4587520, -1048576, 65536]
-
-theorem scaled4 : scaled 4=value s4 := by
-  have h := @value_eq (mul vp0 p4) s4 (by decide +kernel)
-  simpa only [scaled,Nat.reduceMul,Nat.reduceSub,basis4,value_mul,vp0_value] using h
-
-def weight : Coeffs :=
-  [1, 0, -119, 0, 6212, 0, -186028, 0, 3503038, 0, -42649922, 0, 330807764, 0, -1530530716, 0,
-    3554988745, 0, -2168062655, 0, -1596285856, 0, 3068348864, 0, -2020078592, 0, 749045248, 0,
-    -171040768, 0, 23969792, 0, -1900544, 0, 65536]
-
-theorem weight_value : value weight=pd*pv^8 := by
-  have h := @value_eq weight (mul dn vp8) (by decide +kernel)
-  simpa only [value_mul,dd_value,vp8_value] using h
-
-end
-end A392211.RecurrenceCertificate
-
-/-! # Checking the cancellations between the six shifts of Mathar’s recurrence -/
-
-namespace A392211.RecurrenceCertificate
-open A392211 A392211.Certificate Conjectures.IntegerPolynomial
-noncomputable section
-
-def c0 : List ℤ :=
-  [0, -246424473600, 430902535680, -215110974720, 30632912640]
-
-def c1 : List ℤ :=
-  [0, 775523972928, -1226594799424, 512081651712, -61010825216]
-
-def c2 : List ℤ :=
-  [0, 279965082210, -86579762955, 2279192383230, -1127075797485]
-
-def c3 : List ℤ :=
-  [489273420000, -1997330284232, 5636627204216, -7617157280968, 2244769385584]
-
-def c4 : List ℤ :=
-  [-433778616000, -722700072000, 1848832008000, 2280453792000, 765822816000]
-
-def c5 : List ℤ :=
-  [0, 612666252800, 381317657600, -2450665011200, -1525270630400]
-
-private def v0 : Coeffs :=
-  [0, 0, 0, -939404966400, -179674767360, 272469647116800, 1530630829486080, 3354289237440000,
-    -40262285138964480, -291477926278540800, 263634677415567360, 4245996903934118400,
-    841835650074624000, -28094497212631564800, -18238303595354296320, 99181747688112345600,
-    94275471252328796160, -195749062607845440000, -242822524460641320960, 229989826145236838400,
-    349100947397839749120, -206943373928412979200, -281639572141768704000,
-    169983736195623321600, 86795484399576023040, -91511837415043891200, 27725413278107566080,
-    11069785662750720000, -9880058594831892480, 1249538747085619200, 3746643585269760,
-    -15391210969497600]
-
-private theorem block0 : combine scaled 0 c0-((0:ℤ):A392211.Poly)*pd*pv^8=value v0 := by
-  have h := @value_eq (add (add (scale (0) s0) (add (scale (-246424473600) s1) (add (scale (430902535680) s2) (add (scale (-215110974720) s3) (add (scale (30632912640) s4) ([])))))) (scale (0) weight)) v0 (by decide +kernel)
-  simp only [value_add,value_scale,weight_value,show value []=0 by rfl] at h
-  simp only [c0,combine,Nat.reduceAdd,scaled0,scaled1,scaled2,scaled3,scaled4]
-  push_cast at h ⊢
-  linear_combination h
-
-private def v1 : Coeffs :=
-  [0, 0, -234851241600, 857732388480, 37706881756800, -190214090578560, -4449185602097280,
-    -25515415416432000, 97791368189105280, 1012273143154623360, -479995928600342400,
-    -13633495899612170880, -4862503452569193600, 90584082634138335360, 68372724189191107200,
-    -329527707449172155520, -339978668284584044160, 677676689851649808000,
-    867445555610323368960, -834274428134960417280, -1212085392610234675200,
-    767953597364822845440, 922285753998799257600, -582190853852589957120,
-    -279893310530951577600, 279741871691158487040, -52130171993822330880, -41793864816967680000,
-    23991619229901127680, -856033796767088640, -660349520235724800, 14053087452856320,
-    15391210969497600]
-
-private theorem block1 : combine scaled 0 c1-((0:ℤ):A392211.Poly)*pd*pv^8=value v1 := by
-  have h := @value_eq (add (add (scale (0) s0) (add (scale (775523972928) s1) (add (scale (-1226594799424) s2) (add (scale (512081651712) s3) (add (scale (-61010825216) s4) ([])))))) (scale (0) weight)) v1 (by decide +kernel)
-  simp only [value_add,value_scale,weight_value,show value []=0 by rfl] at h
-  simp only [c1,combine,Nat.reduceAdd,scaled0,scaled1,scaled2,scaled3,scaled4]
-  push_cast at h ⊢
-  linear_combination h
-
-private def v2 : Coeffs :=
-  [0, 1345501905000, 413937418680, -316659077470200, -1626439384433760, -3948719329698600,
-    27259928293541880, 151800497303131800, -77999221519090080, 276276150615967800,
-    1891783113752568360, -17178582360615371400, -35604708383139719520, 132512363943377500200,
-    264330529194469197480, -584525335968537173400, -1031086119513578603040,
-    1639883561671756380000, 2120492496301612986240, -2531196129844534857600,
-    -2099238510883965463680, 1840649018304824140800, 1803656190333073336320,
-    -854086790792421465600, -1470861528730840565760, 941266580254600243200,
-    -302076040879360081920, -11106339983168716800, 39376070372470456320, -38264949464516198400,
-    33693150727593000960, -5188142325271756800, -27127802670612480, 88178812846080000]
-
-private theorem block2 : combine scaled 0 c2-((0:ℤ):A392211.Poly)*pd*pv^8=value v2 := by
-  have h := @value_eq (add (add (scale (0) s0) (add (scale (279965082210) s1) (add (scale (-86579762955) s2) (add (scale (2279192383230) s3) (add (scale (-1127075797485) s4) ([])))))) (scale (0) weight)) v2 (by decide +kernel)
-  simp only [value_add,value_scale,weight_value,show value []=0 by rfl] at h
-  simp only [c2,combine,Nat.reduceAdd,scaled0,scaled1,scaled2,scaled3,scaled4]
-  push_cast at h ⊢
-  linear_combination h
-
-private def v3 : Coeffs :=
-  [-171245697000, -1243817555400, 14398411533000, 262427199682080, 1587916717004880,
-    23299847535829440, 19906673421407280, -554638460433276000, -1448683554221258880,
-    1396259947700085360, 15559059914227753920, 21629983884616727520, -74223301980131922000,
-    -124463133305668343040, 218766506735113655760, 105854152433634682080,
-    -508663167908356761240, 572332779968866575000, 879259622287856728440,
-    -1293201319382538890880, -801745071323519612160, 1648137135353952368640,
-    -996420348601566144000, -177616339420219115520, 1117054666970235002880,
-    -1459496011712109711360, 1584727490485067796480, -144771564345470976000,
-    -324008787744932167680, 128505068996831477760, -44464645080418222080, 4299607239591198720,
-    -212531777175552000, -81514827310694400, 20842264854528000]
-
-private theorem block3 : combine scaled 0 c3-((171245697000:ℤ):A392211.Poly)*pd*pv^8=value v3 := by
-  have h := @value_eq (add (add (scale (489273420000) s0) (add (scale (-1997330284232) s1) (add (scale (5636627204216) s2) (add (scale (-7617157280968) s3) (add (scale (2244769385584) s4) ([])))))) (scale (-171245697000) weight)) v3 (by decide +kernel)
-  simp only [value_add,value_scale,weight_value,show value []=0 by rfl] at h
-  simp only [c3,combine,Nat.reduceAdd,scaled0,scaled1,scaled2,scaled3,scaled4]
-  push_cast at h ⊢
-  linear_combination h
-
-private def v4 : Coeffs :=
-  [151822515600, 3738629928000, 17946065307600, 220878807600000, 276246300811200,
-    -3879997929744000, -10080355645012800, 27890984666160000, 48579015196744800,
-    -880780794006336000, -521821792068679200, 9512698214122320000, 2449034139580478400,
-    -59116195444720368000, 2316137512252958400, 197593595578874640000, -57972402011653254000,
-    -231603418185387240000, 62202230901003618000, -161048078354639040000, 365153198580493094400,
-    -119313232787682048000, 476343988941928934400, -507989697091537920000,
-    393359770175976652800, -115763306164371456000, 159560602186062028800, -51214839789404160000,
-    -13504362367716556800, 16936463589113856000, -12162777501224140800, 3618878383718400000,
-    -1824274366621286400, 245014850961408000, -18478274995814400]
-
-private theorem block4 : combine scaled 0 c4-((-151822515600:ℤ):A392211.Poly)*pd*pv^8=value v4 := by
-  have h := @value_eq (add (add (scale (-433778616000) s0) (add (scale (-722700072000) s1) (add (scale (1848832008000) s2) (add (scale (2280453792000) s3) (add (scale (765822816000) s4) ([])))))) (scale (151822515600) weight)) v4 (by decide +kernel)
-  simp only [value_add,value_scale,weight_value,show value []=0 by rfl] at h
-  simp only [c4,combine,Nat.reduceAdd,scaled0,scaled1,scaled2,scaled3,scaled4]
-  push_cast at h ⊢
-  linear_combination h
-
-private def v5 : Coeffs :=
-  [0, -2981951731200, -41259047040000, -549481127040000, -521425877990400, 5896558826265600,
-    14698458769996800, 39705024001920000, 77196534699340800, 191758746647654400,
-    -1071915055842278400, -2831342945318784000, 7252960696371072000, 7260210984829363200,
-    -32902219341562752000, 2525056021471872000, 28840767833748864000, -85353623103242304000,
-    210880801699593216000, -14616903675028992000, -181459148943495168000, 424543706791697203200,
-    -914271066233782272000, 702991095378223104000, -888230131806476697600,
-    428364726475712102400, -314663736899587276800, 65728999983022080000, 11797658645771059200,
-    -29983886764041830400, 32996213073012326400, -9002698785423360000, 2703952906813440000,
-    -195425188655923200]
-
-private theorem block5 : combine scaled 0 c5-((0:ℤ):A392211.Poly)*pd*pv^8=value v5 := by
-  have h := @value_eq (add (add (scale (0) s0) (add (scale (612666252800) s1) (add (scale (381317657600) s2) (add (scale (-2450665011200) s3) (add (scale (-1525270630400) s4) ([])))))) (scale (0) weight)) v5 (by decide +kernel)
-  simp only [value_add,value_scale,weight_value,show value []=0 by rfl] at h
-  simp only [c5,combine,Nat.reduceAdd,scaled0,scaled1,scaled2,scaled3,scaled4]
-  push_cast at h ⊢
-  linear_combination h
-
-private def carry0 : Coeffs :=
-  [0, 0, -939404966400, -179674767360, 268712027251200, 1529912130416640, 4429137346444800,
-    -34142636617297920, -273761376892761600, 127064130946375680, 3150951396363072000,
-    1350092173860126720, -15490691627179276800, -12837934899913789440, 37218981179395238400,
-    42923731652673638400, -46873137890264486400, -71127597849946767360, 42497274584178892800,
-    64590555998052679680, -36954275591697408000, -23277348149557985280, 22166633828833689600,
-    -6313908198655918080, -2845302099709132800, 2469780483483893760, -311422736085811200,
-    -936660896317440, 3847802742374400]
-
-private def carry1 : Coeffs :=
-  [0, -1174256208000, 678057621120, 299843074243200, 1342050920787840, 1715808690856320,
-    -51230203764512640, -159979787220090240, 867661097938769280, 1487942702443290240,
-    -8592773708721513600, -8373282854141927040, 46202301378005120640, 44268142094023155840,
-    -126120547910445486720, -150831967067144707200, 175076428765354581120,
-    250087667324789698560, -168709621122709309440, -210567587624679989760,
-    127891278870586214400, 70770760729697064960, -58903786869964308480, 7723422354097520640,
-    10691340147915325440, -5071875684102635520, -403788117890826240, 239816724352204800,
-    -3279106639134720, -4809753427968000]
-
-private def carry2 : Coeffs :=
-  [171245697000, 1091995039800, -18479532855000, -278664368244480, -1708316877983880,
-    -22400153044751880, -11281096972938120, 598942907632434240, 1400850699418181400,
-    -2621126972326182360, -17132556799418082600, -16204801213943586240, 92991655833887761800,
-    157202605475538093480, -283227678366226448760, -433238063288957500800,
-    499664723491374024960, 442862931643337349120, -393761455921284057600,
-    -362238318920093890560, 165326447424814694400, 382872064401196584960,
-    -254083644904351027200, 81401774152518696960, 6077730390985605120, -14393838961309777920,
-    11024069291018158080, -8318800667274117120, 1234275710730240000, 7601727327436800,
-    -20842264854528000]
-
-private def carry3 : Coeffs :=
-  [-151822515600, -3738629928000, -14660468545200, -172142500704000, 284815875447600,
-    4501893156830400, 364740243200400, -54095792999616000, -47922401433178800,
-    1000540244674632000, 590182027920495600, -10093748066963616000, 69470881338378000,
-    64014590969390184000, -28905617592836706000, -226403781437987136000, 190299720138480192000,
-    295984809231145728000, -441752957750994816000, 259662424674683904000, -17616337445680742400,
-    -274962855878836224000, 236825894831875891200, -319559868538011648000, 19089341360318054400,
-    75583901501659545600, -24118903341573734400, 7686962945458176000, 1005617062005964800,
-    -245014850961408000, 18478274995814400]
-
-private def carry4 : Coeffs :=
-  [0, 2981951731200, 41259047040000, 543517223577600, 438907783910400, -6986575225152000,
-    -15617533384857600, -26275390775193600, -46400375713536000, -132221389872115200,
-    1180333340654208000, 3122061115838208000, -9567227001965952000, -13372111826633664000,
-    50856340004840448000, 21097106515957248000, -120986220841463808000, 56531521897961472000,
-    -19764700021506048000, -119543246636851200000, 341974769827971072000,
-    -241988735415956275200, 250086226599346176000, -99470377909459353600, 46082908779813273600,
-    12564764759162880000, -27588307259385446400, 8611848408111513600, -2703952906813440000,
-    195425188655923200]
-
-private theorem cancel0 : value v0 = pr*value carry0 := by
-  have h := @value_eq v0 (add (mul rn carry0) (scale (-1) ([]))) (by decide +kernel)
-  simpa [value_add,value_mul,value_scale,rr_value,dd_value,sub_eq_add_neg,pow_two,
-    show value []=0 by rfl] using h
-
-private theorem cancel1 : value v1 = pr*value carry1 - pd^2*value carry0 := by
-  have h := @value_eq v1 (add (mul rn carry1) (scale (-1) (mul (mul dn dn) carry0))) (by decide +kernel)
-  simpa [value_add,value_mul,value_scale,rr_value,dd_value,sub_eq_add_neg,pow_two,
-    show value []=0 by rfl] using h
-
-private theorem cancel2 : value v2 = pr*value carry2 - pd^2*value carry1 := by
-  have h := @value_eq v2 (add (mul rn carry2) (scale (-1) (mul (mul dn dn) carry1))) (by decide +kernel)
-  simpa [value_add,value_mul,value_scale,rr_value,dd_value,sub_eq_add_neg,pow_two,
-    show value []=0 by rfl] using h
-
-private theorem cancel3 : value v3 = pr*value carry3 - pd^2*value carry2 := by
-  have h := @value_eq v3 (add (mul rn carry3) (scale (-1) (mul (mul dn dn) carry2))) (by decide +kernel)
-  simpa [value_add,value_mul,value_scale,rr_value,dd_value,sub_eq_add_neg,pow_two,
-    show value []=0 by rfl] using h
-
-private theorem cancel4 : value v4 = pr*value carry4 - pd^2*value carry3 := by
-  have h := @value_eq v4 (add (mul rn carry4) (scale (-1) (mul (mul dn dn) carry3))) (by decide +kernel)
-  simpa [value_add,value_mul,value_scale,rr_value,dd_value,sub_eq_add_neg,pow_two,
-    show value []=0 by rfl] using h
-
-private theorem cancel5 : value v5 = 0 - pd^2*value carry4 := by
-  have h := @value_eq v5 (add ([]) (scale (-1) (mul (mul dn dn) carry4))) (by decide +kernel)
-  simpa [value_add,value_mul,value_scale,rr_value,dd_value,sub_eq_add_neg,pow_two,
-    show value []=0 by rfl] using h
-
-theorem certificate :
-    pr^0*(pd^2)^5*(combine scaled 0 c0-((0:ℤ):A392211.Poly)*pd*pv^8) +
-    pr^1*(pd^2)^4*(combine scaled 0 c1-((0:ℤ):A392211.Poly)*pd*pv^8) +
-    pr^2*(pd^2)^3*(combine scaled 0 c2-((0:ℤ):A392211.Poly)*pd*pv^8) +
-    pr^3*(pd^2)^2*(combine scaled 0 c3-((171245697000:ℤ):A392211.Poly)*pd*pv^8) +
-    pr^4*(pd^2)^1*(combine scaled 0 c4-((-151822515600:ℤ):A392211.Poly)*pd*pv^8) +
-    pr^5*(pd^2)^0*(combine scaled 0 c5-((0:ℤ):A392211.Poly)*pd*pv^8)=0 := by
-  rw [block0,block1,block2,block3,block4,block5,
-    cancel0,cancel1,cancel2,cancel3,cancel4,cancel5]
-  ring
-
-end
-end A392211.RecurrenceCertificate
-
-/-! # Mathar’s five-shift recurrence for Manyama’s A392211 -/
-
-namespace A392211
-open PowerSeries RecurrenceCertificate
-open scoped PowerSeries
-noncomputable section
-
-/-- The six coefficients printed in OEIS A392211. -/
-def p0 (n : ℚ) := 3840*n*(7977321*n-32086520)*(n-1)*(n-2)
-def p1 (n : ℚ) := -64*(n-1)*(n-2)*(953294144*n^2-8954569952*n+20118837885)
-def p2 (n : ℚ) := -15*(n-2)*(75138386499*n^3-602776477876*n^2
-  +1515217257713*n-1239100034728)
-def p3 (n : ℚ) := 8*(280596173198*n^4-4319298738497*n^3+24426073694308*n^2
-  -60489429217342*n+55587559491135)
-def p4 (n : ℚ) := 24000*(2*n-9)*(15954642*n^3-135968929*n^2+388189337*n-380277463)
-def p5 (n : ℚ) := -12800*(29790442*n-101087659)*(n-5)*(2*n-9)*(2*n-11)
-
-def recurrenceAt (S : ℚ⟦X⟧) (n : ℕ) : Prop :=
-  p0 n*coeff n S + p1 n*coeff (n-1) S + p2 n*coeff (n-2) S + p3 n*coeff (n-3) S
-    + p4 n*coeff (n-4) S + p5 n*coeff (n-5) S=0
-
-private theorem differential :
-    combine (iter F) 0 c0 + X*combine (iter F) 0 c1 + X^2*combine (iter F) 0 c2 +
-      X^3*(combine (iter F) 0 c3-171245697000) +
-      X^4*(combine (iter F) 0 c4+151822515600) + X^5*combine (iter F) 0 c5=0 := by
-  have h := congrArg ev certificate
-  simp only [map_add,map_zero] at h
-  rw [← clear_corrected 0 5 c0 0 (by decide),← clear_corrected 1 4 c1 0 (by decide),
-    ← clear_corrected 2 3 c2 0 (by decide),← clear_corrected 3 2 c3 171245697000 (by decide),
-    ← clear_corrected 4 1 c4 (-151822515600) (by decide),← clear_corrected 5 0 c5 0 (by decide)] at h
-  apply mul_left_cancel₀ (a := (d^2)^5*(d*v^8))
-    (mul_ne_zero (pow_ne_zero _ (pow_ne_zero _ d_ne)) (mul_ne_zero d_ne (pow_ne_zero _ v_ne)))
-  rw [mul_zero]
-  simpa only [Nat.reduceAdd,pow_zero,pow_one,one_mul,mul_add,mul_assoc,Int.cast_zero,
-    Int.cast_neg,Int.cast_ofNat,sub_zero,sub_neg_eq_add] using h
-
-/-- The claimed recurrence holds from n=5, with a(0)=0 as in the generating function. -/
-theorem recurrence (m : ℕ) (hm : 5 ≤ m) : recurrenceAt F m := by
-  obtain ⟨n,rfl⟩ := Nat.exists_eq_add_of_le hm
-  rw [Nat.add_comm 5 n]
-  change p0 _ * _ + _ + _ + _ + _ + _ = _
-  rw [show n+5-1=n+4 by omega,show n+5-2=n+3 by omega,show n+5-3=n+2 by omega,
-    show n+5-4=n+1 by omega,show n+5-5=n by omega]
-  have shift (k l : ℕ) (S : ℚ⟦X⟧) (hk : n+5=l+k) :
-      coeff (n+5) (X^k*S)=coeff l S := hk ▸ coeff_X_pow_mul S k l
-  have shift₁ (S : ℚ⟦X⟧) : coeff (n+5) (X*S)=coeff (n+4) S := by
-    simpa only [pow_one] using shift 1 (n+4) S rfl
-  have h := congrArg (coeff (n+5)) differential
-  simp only [map_add,map_zero,shift₁,shift 2 (n+3) _ rfl,shift 3 (n+2) _ rfl,
-    shift 4 (n+1) _ rfl,shift 5 n _ rfl,map_sub,combine_coeff] at h
-  rw [← map_ofNat (C (R := ℚ)) 171245697000, ← map_ofNat (C (R := ℚ)) 151822515600,
-    coeff_C,coeff_C] at h
-  simp only [Nat.add_eq_zero_iff,Nat.reduceEqDiff, and_false,↓reduceIte,
-    c0,c1,c2,c3,c4,c5,combine,Nat.reduceAdd,Int.cast_ofNat,Int.cast_neg,
-    Nat.cast_add,Nat.cast_ofNat,Nat.cast_one] at h
-  simp only [p0,p1,p2,p3,p4,p5,Nat.cast_add,Nat.cast_ofNat]
-  linear_combination h
-
-theorem recurrence_of_quartic {S : ℚ⟦X⟧} (hc : constantCoeff S=0) (hs : quartic S=0)
-    (n : ℕ) (hn : 5 ≤ n) : recurrenceAt S n := unique_quartic hc hs ▸ recurrence n hn
-
-end
-end A392211
+lemma neg_branch (S : ℚ⟦X⟧) (hS : constantCoeff S = 0) (qS : quartic S = 0) :
+    3 * rescale (-1 : ℚ) S = 10 * S ^ 2 - 7 * S + 4 * X := by
+  set T := C (3⁻¹ : ℚ) * (10 * S ^ 2 - 7 * S + 4 * X) with hT
+  have h3 : 3 * T = 10 * S ^ 2 - 7 * S + 4 * X := by
+    rw [hT, ← mul_assoc, c3, one_mul]
+  have hT0 : constantCoeff T = 0 := by
+    rw [hT]
+    simp [hS]
+  have hG : 25 * (3 * T) ^ 4 - 105 * (3 * T) ^ 3 + 9 * (7 - 20 * X) * (3 * T) ^ 2
+      + 27 * (3 + 14 * X) * (3 * T) + 81 * (3 * X + 4 * X ^ 2) = 0 := by
+    rw [h3]
+    unfold quartic at qS
+    linear_combination (10000 * S ^ 4 - 14000 * S ^ 3 + 8000 * S ^ 2 * X + 2800 * S ^ 2 - 5600 * S * X
+      + 1740 * S + 1600 * X ^ 2 - 1200 * X - 189) * qS
+  have h81 : (81 : ℚ⟦X⟧) * qneg T = 0 := by
+    unfold qneg
+    linear_combination hG
+  have hq : qneg T = 0 := (mul_eq_zero.mp h81).resolve_left ne81
+  have hq' : quartic (rescale (-1 : ℚ) T) = 0 := by
+    rw [← rescale_quartic, hq, map_zero]
+  have hc' : constantCoeff (rescale (-1 : ℚ) T) = 0 := by
+    rw [← coeff_zero_eq_constantCoeff_apply, coeff_rescale, coeff_zero_eq_constantCoeff_apply, hT0]
+    simp
+  have hu := uniq S (rescale (-1 : ℚ) T) hS hc' qS hq'
+  have hr : rescale (-1 : ℚ) S = T := by
+    rw [← hu, rescale_rescale]
+    norm_num
+  rw [hr, h3]
+
+lemma R_id (S : ℚ⟦X⟧) (hS : constantCoeff S = 0) (qS : quartic S = 0) :
+    (1 - 2 * S) ^ 2 = 1 + 4 * rescale (-1 : ℚ) S - 4 * (rescale (-1 : ℚ) S) ^ 2 := by
+  have h3 := neg_branch S hS qS
+  have h : 9 * (1 - 2 * S) ^ 2 - 9 - 12 * (3 * rescale (-1 : ℚ) S)
+      + 4 * (3 * rescale (-1 : ℚ) S) ^ 2 = 0 := by
+    rw [h3]
+    unfold quartic at qS
+    linear_combination 16 * qS
+  have h9 : (9 : ℚ⟦X⟧) * ((1 - 2 * S) ^ 2
+      - (1 + 4 * rescale (-1 : ℚ) S - 4 * (rescale (-1 : ℚ) S) ^ 2)) = 0 := by
+    linear_combination h
+  exact sub_eq_zero.mp ((mul_eq_zero.mp h9).resolve_left ne9)
+
+end OMA.W392211
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a392211.main := by
-  refine ⟨A392211.F,A392211.F_zero,A392211.algebraic,?_,A392211.original_radical.exists,
-    A392211.recurrence⟩
-  intro T hc hs
-  exact A392211.unique_quartic hc hs
+  refine ⟨OMA.W392211.Sol, OMA.W392211.Sol_const, OMA.W392211.Sol_quartic,
+    fun T hT qT => OMA.W392211.uniq _ T OMA.W392211.Sol_const hT OMA.W392211.Sol_quartic qT,
+    ⟨1 - 2 * OMA.W392211.Sol, ?_, OMA.W392211.R_id _ OMA.W392211.Sol_const OMA.W392211.Sol_quartic, by ring⟩, ?_⟩
+  · rw [map_sub, map_mul, OMA.W392211.Sol_const, mul_zero, sub_zero, map_one]
+  · intro n hn
+    have q := OMA.W392211.Sol_quartic
+    unfold OMA.S_oeis_a392211.quartic at q
+    have h := OMA.P392211.aux OMA.W392211.Sol q n hn
+    unfold OMA.S_oeis_a392211.recurrenceAt OMA.S_oeis_a392211.p0 OMA.S_oeis_a392211.p1
+      OMA.S_oeis_a392211.p2 OMA.S_oeis_a392211.p3 OMA.S_oeis_a392211.p4 OMA.S_oeis_a392211.p5
+    linear_combination h
