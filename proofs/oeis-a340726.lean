@@ -1,13 +1,8 @@
 import OMAStatements.S_oeis_a340726
 import Mathlib
 
+open OMA.S_oeis_a340726
+
 theorem OMA.solution : type_of% @OMA.S_oeis_a340726.main := by
-  first
-  | (intros; rfl)
-  | (intros; exact ⟨_, rfl⟩)
-  | (intros; exact Set.mem_range_self _)
-  | (intros; exact Nat.zero_le _)
-  | (intros; trivial)
-  | decide +kernel
-  | (intros; simp only [OMA.S_oeis_a340726.a]; split_ifs <;> omega)
-  | (intros; simp_all)
+  intro n
+  rfl
