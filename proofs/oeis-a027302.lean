@@ -1,289 +1,274 @@
 import OMAStatements.S_oeis_a027302
+import Mathlib
 
-/-! Proof of the Mathar recurrence for A027302 (known-result formalization).
-The summand T(m,k) T(m,k+1) (m = n+1) is symmetric under k -> m-k, so twice the half sum is the full
-row sum plus a middle term. Vandermonde gives the full sum 2 C(2m,m+1) - C(2m,m) - C(2m,m+2); the middle
-term is the square of a Catalan number when m is even and zero when m is odd. Both parts are
-hypergeometric multiples of central binomials, and the recurrence reduces to rational identities. -/
+open OMA.S_oeis_a027302 Polynomial Finset
 
-namespace OMA.S_oeis_a027302
+namespace OMA.P
 
-open Finset
+lemma T_zero (m : ℕ) : T m 0 = 1 := rfl
 
-/-- Binomial coefficient `C(m, j)` with an integer lower index (zero for `j < 0`). -/
-def bz (m : ℕ) (j : ℤ) : ℤ := if 0 ≤ j then ((m.choose j.toNat : ℕ) : ℤ) else 0
+lemma T_succ (m k : ℕ) : T m (k + 1) = (m.choose (k + 1) : ℤ) - (m.choose k : ℤ) := rfl
 
-lemma bz_nat (m k : ℕ) : bz m (k : ℤ) = (m.choose k : ℤ) := by simp [bz]
+lemma T_symm (m k : ℕ) (hk : k ≤ m + 1) : T m (m + 1 - k) = - T m k := by
+  rcases k with _ | k
+  · rw [Nat.sub_zero, T_succ, T_zero, Nat.choose_succ_self, Nat.choose_self]
+    norm_num
+  · obtain ⟨d, hd⟩ : ∃ d, m = k + d := ⟨m - k, by omega⟩
+    subst hd
+    rw [show k + d + 1 - (k + 1) = d from by omega]
+    rcases d with _ | d
+    · rw [T_zero, T_succ, Nat.add_zero, Nat.choose_succ_self, Nat.choose_self]
+      norm_num
+    · rw [T_succ, T_succ]
+      have h1 : (k + (d + 1)).choose (d + 1) = (k + (d + 1)).choose k :=
+        Nat.choose_symm_of_eq_add (by omega)
+      have h2 : (k + (d + 1)).choose d = (k + (d + 1)).choose (k + 1) :=
+        Nat.choose_symm_of_eq_add (by omega)
+      rw [h1, h2]
+      ring
 
-lemma bz_neg (m : ℕ) (j : ℤ) (h : j < 0) : bz m j = 0 := by
-  unfold bz; rw [if_neg (by omega)]
-
-lemma bz_big (m : ℕ) (j : ℤ) (h : (m : ℤ) < j) : bz m j = 0 := by
-  unfold bz; rw [if_pos (by omega), Nat.choose_eq_zero_of_lt (by omega)]; simp
-
-lemma bz_symm (m : ℕ) (j : ℤ) : bz m ((m : ℤ) - j) = bz m j := by
-  by_cases h1 : 0 ≤ j
-  · by_cases h2 : j ≤ m
-    · obtain ⟨k, rfl⟩ : ∃ k : ℕ, j = k := ⟨j.toNat, by omega⟩
-      rw [show (m : ℤ) - k = ((m - k : ℕ) : ℤ) by omega, bz_nat, bz_nat, Nat.choose_symm (by omega)]
-    · rw [bz_neg m ((m : ℤ) - j) (by omega), bz_big m j (by omega)]
-  · rw [bz_neg m j (by omega), bz_big m ((m : ℤ) - j) (by omega)]
-
-lemma T_eq (m k : ℕ) : T m k = bz m k - bz m ((k : ℤ) - 1) := by
-  cases k with
-  | zero => simp [T, bz]
-  | succ k =>
-    rw [show ((k + 1 : ℕ) : ℤ) - 1 = (k : ℤ) by push_cast; ring, bz_nat, bz_nat]
-    rfl
-
-/-- The summand as a function of an integer index. -/
-def Q (m : ℕ) (j : ℤ) : ℤ := (bz m j - bz m (j - 1)) * (bz m (j + 1) - bz m j)
-
-lemma TT (m k : ℕ) : T m k * T m (k + 1) = Q m k := by
-  rw [T_eq, T_eq]; unfold Q; push_cast; ring_nf
-
-lemma Q_symm (m : ℕ) (j : ℤ) : Q m ((m : ℤ) - j) = Q m j := by
-  unfold Q
-  rw [bz_symm, show (m : ℤ) - j - 1 = m - (j + 1) by ring, bz_symm,
-    show (m : ℤ) - j + 1 = m - (j - 1) by ring, bz_symm]
+lemma f_symm (m k : ℕ) (hk : k ≤ m) :
+    T m (m - k) * T m (m - k + 1) = T m k * T m (k + 1) := by
+  have h1 := T_symm m (k + 1) (by omega)
+  have h2 := T_symm m k (by omega)
+  rw [show m + 1 - (k + 1) = m - k from by omega] at h1
+  rw [show m - k + 1 = m + 1 - k from by omega, h1, h2]
   ring
 
-/-- Vandermonde: `∑_k C(m,k) C(m,k+d) = C(2m, m+d)`. -/
-lemma V (m d : ℕ) (hd : d ≤ m) :
-    ∑ k ∈ range (m + 1), m.choose k * m.choose (k + d) = (2 * m).choose (m + d) := by
-  have h1 : (2 * m).choose (m + d) = (2 * m).choose (m - d) := Nat.choose_symm_of_eq_add (by omega)
-  rw [h1, two_mul, Nat.add_choose_eq, Nat.sum_antidiagonal_eq_sum_range_succ_mk]
-  symm
-  rw [← sum_subset (s₁ := range (m - d + 1)) (s₂ := range (m + 1))
-    (f := fun k => m.choose k * m.choose (k + d))]
-  · refine sum_congr rfl (fun k hk => ?_)
-    simp only [mem_range] at hk
-    rw [Nat.choose_symm_of_eq_add (n := m) (a := m - d - k) (b := k + d) (by omega)]
-  · intro k; simp only [mem_range]; intro h; omega
-  · intro k hk hk'
-    simp only [mem_range] at hk hk'
-    rw [Nat.choose_eq_zero_of_lt (n := m) (k := k + d) (by omega)]; simp
+/-- the generating polynomial of row m of the ballot triangle -/
+noncomputable def P (m : ℕ) : ℤ[X] := (1 - X) * (1 + X) ^ m
 
-lemma VZ (m d : ℕ) (hd : d ≤ m) :
-    ∑ k ∈ range (m + 1), bz m k * bz m ((k : ℤ) + d) = ((2 * m).choose (m + d) : ℤ) := by
-  rw [← V m d hd]; push_cast
-  refine sum_congr rfl (fun k _ => ?_)
-  rw [show (k : ℤ) + d = ((k + d : ℕ) : ℤ) by push_cast; ring, bz_nat, bz_nat]
+lemma coeffP (m k : ℕ) : (P m).coeff k = T m k := by
+  unfold P
+  rw [sub_mul, one_mul, coeff_sub]
+  rcases k with _ | k
+  · rw [coeff_X_mul_zero, coeff_one_add_X_pow, Nat.choose_zero_right, T_zero]
+    norm_num
+  · rw [coeff_X_mul, coeff_one_add_X_pow, coeff_one_add_X_pow, T_succ]
 
-lemma shiftZ (m : ℕ) (e : ℕ) (he : e ≥ 1) :
-    ∑ k ∈ range (m + 1), bz m ((k : ℤ) - 1) * bz m ((k : ℤ) - 1 + e)
-      = ∑ k ∈ range (m + 1), bz m k * bz m ((k : ℤ) + e) := by
-  rw [sum_range_succ', sum_range_succ]
-  rw [bz_neg m ((((0 : ℕ) : ℤ)) - 1) (by simp), bz_big m ((m : ℤ) + e) (by omega)]
-  simp only [zero_mul, mul_zero, add_zero]
-  refine sum_congr rfl (fun k _ => ?_)
-  push_cast; ring_nf
+lemma PP (m : ℕ) : (P m * P m).coeff (m + 2)
+    = ((2 * m).choose (m + 2) : ℤ) - ((2 * m).choose (m + 1) + (2 * m).choose (m + 1))
+      + (2 * m).choose m := by
+  have e : P m * P m = (1 + X) ^ (2 * m) - (X * (1 + X) ^ (2 * m) + X * (1 + X) ^ (2 * m))
+      + X ^ 2 * (1 + X) ^ (2 * m) := by
+    unfold P
+    rw [two_mul m, pow_add]
+    ring
+  rw [e, coeff_add, coeff_sub, coeff_add, coeff_X_pow_mul, coeff_X_mul, coeff_one_add_X_pow,
+    coeff_one_add_X_pow, coeff_one_add_X_pow]
 
-lemma full (m : ℕ) (hm : 2 ≤ m) :
-    ∑ k ∈ range (m + 1), Q m k
-      = 2 * ((2 * m).choose (m + 1) : ℤ) - (2 * m).choose (m + 0) - (2 * m).choose (m + 2) := by
-  have e : ∀ k : ℕ, Q m k = bz m k * bz m ((k : ℤ) + (1 : ℕ)) - bz m k * bz m ((k : ℤ) + (0 : ℕ))
-      - bz m ((k : ℤ) - 1) * bz m ((k : ℤ) - 1 + (2 : ℕ)) + bz m ((k : ℤ) - 1) * bz m ((k : ℤ) - 1 + (1 : ℕ)) := by
-    intro k; unfold Q; push_cast; ring_nf
-  rw [sum_congr rfl (fun k _ => e k)]
-  simp only [sum_add_distrib, sum_sub_distrib]
-  rw [shiftZ m 2 (by norm_num), shiftZ m 1 (by norm_num), VZ m 1 (by omega), VZ m 0 (by omega),
-    VZ m 2 (by omega)]
+lemma T_big (m : ℕ) : T m (m + 2) = 0 := by
+  rw [T_succ, Nat.choose_eq_zero_of_lt (by omega), Nat.choose_eq_zero_of_lt (by omega)]
+  norm_num
+
+lemma conv (m : ℕ) : (P m * P m).coeff (m + 2)
+    = -(∑ k ∈ range (m + 1), T m k * T m (k + 1)) := by
+  rw [coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
+  simp only [coeffP]
+  rw [Finset.sum_range_succ']
+  have e : ∀ k ∈ range (m + 2), T m (k + 1) * T m (m + 2 - (k + 1)) = -(T m k * T m (k + 1)) := by
+    intro k hk
+    rw [Finset.mem_range] at hk
+    rw [show m + 2 - (k + 1) = m + 1 - k from by omega, T_symm m k (by omega)]
+    ring
+  rw [Finset.sum_congr rfl e, Nat.sub_zero, T_big, mul_zero, add_zero, Finset.sum_neg_distrib,
+    Finset.sum_range_succ, T_big, mul_zero, add_zero]
+
+/-- central binomial coefficients as integers -/
+def cbz (m : ℕ) : ℤ := ((2 * m).choose m : ℤ)
+
+lemma cb_ratio (m m' : ℕ) (h : m' = m + 1) :
+    ((m : ℤ) + 1) * cbz m' = 2 * (2 * (m : ℤ) + 1) * cbz m := by
+  subst h
+  have h := Nat.succ_mul_centralBinom_succ m
+  rw [Nat.centralBinom_eq_two_mul_choose, Nat.centralBinom_eq_two_mul_choose] at h
+  unfold cbz
+  exact_mod_cast h
+
+lemma F_closed (M : ℕ) : ((M : ℤ) + 2) * ((M : ℤ) + 3)
+    * (∑ k ∈ range (M + 1 + 1), T (M + 1) k * T (M + 1) (k + 1)) = 2 * (M : ℤ) * cbz (M + 1) := by
+  have h := conv (M + 1)
+  rw [PP] at h
+  have h1 := Nat.choose_succ_right_eq (2 * (M + 1)) (M + 1)
+  have h2 : (2 * (M + 1)).choose (M + 1 + 2) * (M + 1 + 2)
+      = (2 * (M + 1)).choose (M + 1 + 1) * (2 * (M + 1) - (M + 1 + 1)) :=
+    Nat.choose_succ_right_eq (2 * (M + 1)) (M + 1 + 1)
+  rw [show 2 * (M + 1) - (M + 1) = M + 1 from by omega] at h1
+  rw [show 2 * (M + 1) - (M + 1 + 1) = M from by omega] at h2
+  have h1' : (((2 * (M + 1)).choose (M + 1 + 1) : ℕ) : ℤ) * ((M : ℤ) + 2)
+      = ((2 * (M + 1)).choose (M + 1) : ℤ) * ((M : ℤ) + 1) := by
+    exact_mod_cast h1
+  have h2' : (((2 * (M + 1)).choose (M + 1 + 2) : ℕ) : ℤ) * ((M : ℤ) + 3)
+      = ((2 * (M + 1)).choose (M + 1 + 1) : ℤ) * (M : ℤ) := by
+    exact_mod_cast h2
+  unfold cbz
+  linear_combination (((M : ℤ) + 2) * ((M : ℤ) + 3)) * h + (-((M : ℤ) + 2)) * h2'
+    + ((M : ℤ) + 6) * h1'
+
+end OMA.P
+
+namespace OMA.P
+
+open OMA.S_oeis_a027302 Polynomial Finset
+
+lemma half_even (j : ℕ) :
+    ∑ k ∈ range (2 * j + 1), T (2 * j) k * T (2 * j) (k + 1)
+      = 2 * ∑ k ∈ range j, T (2 * j) k * T (2 * j) (k + 1) - T (2 * j) j ^ 2 := by
+  rw [show 2 * j + 1 = j + (1 + j) from by ring, Finset.sum_range_add, Finset.sum_range_add,
+    Finset.sum_range_one]
+  have e : ∀ x ∈ range j, T (2 * j) (j + (1 + x)) * T (2 * j) (j + (1 + x) + 1)
+      = T (2 * j) (j - 1 - x) * T (2 * j) (j - 1 - x + 1) := by
+    intro x hx
+    rw [Finset.mem_range] at hx
+    have h := f_symm (2 * j) (j - 1 - x) (by omega)
+    rw [show 2 * j - (j - 1 - x) = j + (1 + x) from by omega] at h
+    exact h
+  have r := Finset.sum_range_reflect (fun k => T (2 * j) k * T (2 * j) (k + 1)) j
+  beta_reduce at r
+  rw [Finset.sum_congr rfl e, r]
+  have hm := T_symm (2 * j) j (by omega)
+  rw [show 2 * j + 1 - j = j + 1 from by omega] at hm
+  rw [Nat.add_zero, hm]
   ring
 
-/-- Half sums. -/
-lemma half_even (u : ℕ) :
-    2 * ∑ k ∈ range (u + 1), Q (2 * u + 2) k
-      = ∑ k ∈ range (2 * u + 2 + 1), Q (2 * u + 2) k
-        + (bz (2 * u + 2) ((u : ℤ) + 1) - bz (2 * u + 2) u) ^ 2 := by
-  rw [show 2 * u + 2 + 1 = (u + 1) + (1 + (u + 1)) by ring, Finset.sum_range_add _ (u + 1) (1 + (u + 1)),
-    Finset.sum_range_add _ 1 (u + 1), sum_range_one]
-  have hr : ∑ x ∈ range (u + 1), Q (2 * u + 2) ((u + 1 + (1 + x) : ℕ) : ℤ)
-      = ∑ x ∈ range (u + 1), Q (2 * u + 2) (x : ℤ) := by
-    rw [← sum_range_reflect]
-    refine sum_congr rfl (fun x hx => ?_)
-    simp only [mem_range] at hx
-    rw [← Q_symm]
-    congr 1
-    push_cast [show u + 1 - 1 - x = u - x by omega, Nat.cast_sub (show x ≤ u by omega)]
+lemma half_odd (j : ℕ) :
+    ∑ k ∈ range (2 * j + 1 + 1), T (2 * j + 1) k * T (2 * j + 1) (k + 1)
+      = 2 * ∑ k ∈ range j, T (2 * j + 1) k * T (2 * j + 1) (k + 1) := by
+  rw [show 2 * j + 1 + 1 = j + (2 + j) from by ring, Finset.sum_range_add, Finset.sum_range_add,
+    Finset.sum_range_succ, Finset.sum_range_one]
+  have e : ∀ x ∈ range j, T (2 * j + 1) (j + (2 + x)) * T (2 * j + 1) (j + (2 + x) + 1)
+      = T (2 * j + 1) (j - 1 - x) * T (2 * j + 1) (j - 1 - x + 1) := by
+    intro x hx
+    rw [Finset.mem_range] at hx
+    have h := f_symm (2 * j + 1) (j - 1 - x) (by omega)
+    rw [show 2 * j + 1 - (j - 1 - x) = j + (2 + x) from by omega] at h
+    exact h
+  have r := Finset.sum_range_reflect (fun k => T (2 * j + 1) k * T (2 * j + 1) (k + 1)) j
+  beta_reduce at r
+  have z : T (2 * j + 1) (j + 1) = 0 := by
+    rw [T_succ, Nat.choose_symm_half]
     ring
-  rw [hr]
-  have hm : Q (2 * u + 2) ((u + 1 + 0 : ℕ) : ℤ) = -(bz (2 * u + 2) ((u : ℤ) + 1) - bz (2 * u + 2) u) ^ 2 := by
-    unfold Q
-    have hs : bz (2 * u + 2) (((u + 1 + 0 : ℕ) : ℤ) + 1) = bz (2 * u + 2) u := by
-      rw [← bz_symm]; congr 1; push_cast; ring
-    rw [hs]; push_cast; ring_nf
-  rw [hm]; ring
+  rw [Finset.sum_congr rfl e, r, Nat.add_zero, z]
+  ring
 
-lemma half_odd (u : ℕ) :
-    2 * ∑ k ∈ range (u + 1), Q (2 * u + 3) k = ∑ k ∈ range (2 * u + 3 + 1), Q (2 * u + 3) k := by
-  rw [show 2 * u + 3 + 1 = (u + 1) + (2 + (u + 1)) by ring, Finset.sum_range_add _ (u + 1) (2 + (u + 1)),
-    Finset.sum_range_add _ 2 (u + 1), Finset.sum_range_succ _ 1, sum_range_one]
-  have hr : ∑ x ∈ range (u + 1), Q (2 * u + 3) ((u + 1 + (2 + x) : ℕ) : ℤ)
-      = ∑ x ∈ range (u + 1), Q (2 * u + 3) (x : ℤ) := by
-    rw [← sum_range_reflect]
-    refine sum_congr rfl (fun x hx => ?_)
-    simp only [mem_range] at hx
-    rw [← Q_symm]
-    congr 1
-    push_cast [show u + 1 - 1 - x = u - x by omega, Nat.cast_sub (show x ≤ u by omega)]
-    ring
-  rw [hr]
-  have h0 : Q (2 * u + 3) ((u + 1 + 0 : ℕ) : ℤ) = 0 := by
-    unfold Q
-    have hs : bz (2 * u + 3) (((u + 1 + 0 : ℕ) : ℤ) + 1) = bz (2 * u + 3) ((u + 1 + 0 : ℕ) : ℤ) := by
-      rw [← bz_symm]; congr 1; push_cast; ring
-    rw [hs]; ring
-  have h1 : Q (2 * u + 3) ((u + 1 + 1 : ℕ) : ℤ) = 0 := by
-    rw [← Q_symm, show ((2 * u + 3 : ℕ) : ℤ) - ((u + 1 + 1 : ℕ) : ℤ) = ((u + 1 + 0 : ℕ) : ℤ) by push_cast; ring]
-    exact h0
-  rw [h0, h1]; ring
+lemma t_cb (J : ℕ) : ((J : ℤ) + 2) * T (2 * (J + 1)) (J + 1) = cbz (J + 1) := by
+  rw [T_succ]
+  have h := Nat.choose_succ_right_eq (2 * (J + 1)) J
+  rw [show 2 * (J + 1) - J = J + 2 from by omega] at h
+  have h' : ((2 * (J + 1)).choose (J + 1) : ℤ) * ((J : ℤ) + 1)
+      = ((2 * (J + 1)).choose J : ℤ) * ((J : ℤ) + 2) := by
+    exact_mod_cast h
+  unfold cbz
+  linear_combination h'
 
-/-- Central binomial in `ℚ`. -/
-def cb (r : ℕ) : ℚ := ((2 * r).choose r : ℚ)
+lemma CFe (n m j : ℕ) (hm : m = n + 1) (hmj : m = 2 * j) (hj : 1 ≤ j) :
+    2 * ((m : ℤ) + 1) * ((m : ℤ) + 2) * ((j : ℤ) + 1) ^ 2 * a n
+      = 2 * ((m : ℤ) - 1) * ((j : ℤ) + 1) ^ 2 * cbz m
+        + ((m : ℤ) + 1) * ((m : ℤ) + 2) * cbz j ^ 2 := by
+  obtain ⟨J, rfl⟩ : ∃ J, j = J + 1 := ⟨j - 1, by omega⟩
+  subst hmj
+  have hn : n = 2 * J + 1 := by omega
+  subst hn
+  have ha : a (2 * J + 1)
+      = ∑ k ∈ range (J + 1), T (2 * (J + 1)) k * T (2 * (J + 1)) (k + 1) := by
+    unfold a
+    rw [show (2 * J + 1 - 1) / 2 + 1 = J + 1 from by omega,
+      show 2 * J + 1 + 1 = 2 * (J + 1) from by ring]
+  have hF := F_closed (2 * J + 1)
+  have hh := half_even (J + 1)
+  have ht := t_cb J
+  rw [show 2 * J + 1 + 1 = 2 * (J + 1) from by ring] at hF
+  rw [hh, ← ha] at hF
+  push_cast at hF ⊢
+  linear_combination ((J : ℤ) + 2) ^ 2 * hF
+    + (2 * ((J : ℤ) + 1) + 1) * (2 * ((J : ℤ) + 1) + 2)
+      * (((J : ℤ) + 2) * T (2 * (J + 1)) (J + 1) + cbz (J + 1)) * ht
 
-lemma chS (N r : ℕ) : ((r : ℚ) + 1) * (N.choose (r + 1) : ℚ) = ((N : ℚ) - r) * (N.choose r : ℚ) := by
-  rcases Nat.lt_or_ge N r with h | h
-  · rw [Nat.choose_eq_zero_of_lt h, Nat.choose_eq_zero_of_lt (by omega)]; simp
-  · have e := Nat.choose_succ_right_eq N r
-    have e' : ((N.choose (r + 1) * (r + 1) : ℕ) : ℚ) = ((N.choose r * (N - r) : ℕ) : ℚ) := by rw [e]
-    push_cast [Nat.cast_sub h] at e'
-    linear_combination e'
+lemma CFo (n m j : ℕ) (hm : m = n + 1) (hmj : m = 2 * j + 1) (hj : 1 ≤ j) :
+    2 * ((m : ℤ) + 1) * ((m : ℤ) + 2) * a n = 2 * ((m : ℤ) - 1) * cbz m := by
+  subst hmj
+  have hn : n = 2 * j := by omega
+  subst hn
+  have ha : a (2 * j) = ∑ k ∈ range j, T (2 * j + 1) k * T (2 * j + 1) (k + 1) := by
+    unfold a
+    rw [show (2 * j - 1) / 2 + 1 = j from by omega]
+  have hF := F_closed (2 * j)
+  have hh := half_odd j
+  rw [hh, ← ha] at hF
+  push_cast at hF ⊢
+  linear_combination hF
 
-lemma cbS (r : ℕ) : cb (r + 1) = 2 * (2 * (r : ℚ) + 1) / ((r : ℚ) + 1) * cb r := by
-  unfold cb
-  have e := Nat.succ_mul_centralBinom_succ r
-  rw [Nat.centralBinom_eq_two_mul_choose, Nat.centralBinom_eq_two_mul_choose] at e
-  have e' : (((r + 1) * (2 * (r + 1)).choose (r + 1) : ℕ) : ℚ) = ((2 * (2 * r + 1) * (2 * r).choose r : ℕ) : ℚ) := by
-    rw [e]
-  push_cast at e'
-  have d : ((r : ℚ) + 1) ≠ 0 := by positivity
-  rw [div_mul_eq_mul_div, eq_div_iff d]
-  linear_combination e'
+end OMA.P
 
-/-- `F M = 2 C(2M,M+1) - C(2M,M) - C(2M,M+2)` in terms of `cb M`. -/
-def F (M : ℕ) : ℚ := cb M * (2 * M / (M + 1) - 1 - M * (M - 1) / ((M + 1) * (M + 2)))
+namespace OMA.P
 
-lemma fullQ (M : ℕ) :
-    2 * ((2 * M).choose (M + 1) : ℚ) - (2 * M).choose (M + 0) - (2 * M).choose (M + 2) = F M := by
-  have h1 := chS (2 * M) M
-  have h2 := chS (2 * M) (M + 1)
-  push_cast at h1 h2
-  unfold F cb
-  have d1 : ((M : ℚ) + 1) ≠ 0 := by positivity
-  have d2 : ((M : ℚ) + 2) ≠ 0 := by positivity
-  rw [add_zero]
-  have e1 : ((2 * M).choose (M + 1) : ℚ) = (M : ℚ) / ((M : ℚ) + 1) * (2 * M).choose M := by
-    rw [div_mul_eq_mul_div, eq_div_iff d1]; linear_combination h1
-  rw [show M + 1 + 1 = M + 2 by ring] at h2
-  have e2 : ((2 * M).choose (M + 2) : ℚ) = ((M : ℚ) - 1) / ((M : ℚ) + 2) * (2 * M).choose (M + 1) := by
-    rw [div_mul_eq_mul_div, eq_div_iff d2]; linear_combination h2
-  rw [e2, e1]; field_simp
+open OMA.S_oeis_a027302
 
-lemma a_odd (u : ℕ) : (a (2 * u + 1) : ℚ)
-    = (F (2 * u + 2) + (cb (u + 1) / ((u : ℚ) + 2)) ^ 2) / 2 := by
-  have h : 2 * a (2 * u + 1) = ∑ k ∈ range (2 * u + 2 + 1), Q (2 * u + 2) k
-        + (bz (2 * u + 2) ((u : ℤ) + 1) - bz (2 * u + 2) u) ^ 2 := by
-    rw [← half_even]; unfold a
-    rw [show (2 * u + 1 - 1) / 2 = u by omega, show 2 * u + 1 + 1 = 2 * u + 2 by ring]
-    rw [sum_congr rfl (fun k _ => TT (2 * u + 2) k)]
-  rw [full _ (by omega)] at h
-  have hq := congrArg (fun z : ℤ => (z : ℚ)) h
-  push_cast at hq
-  rw [show ((u : ℤ) + 1) = ((u + 1 : ℕ) : ℤ) by push_cast; ring, bz_nat, bz_nat] at hq
-  push_cast at hq
-  rw [show 2 * (2 * u + 2) = 2 * (2 * u + 2) by rfl] at hq
-  have hf := fullQ (2 * u + 2)
-  push_cast at hf
-  have hc := chS (2 * u + 2) u
-  push_cast at hc
-  have hcb : cb (u + 1) = ((2 * u + 2).choose (u + 1) : ℚ) := by
-    unfold cb; congr 2
-  have d : ((u : ℚ) + 2) ≠ 0 := by positivity
-  have e3 : ((2 * u + 2).choose u : ℚ) = ((u : ℚ) + 1) / ((u : ℚ) + 2) * cb (u + 1) := by
-    rw [hcb]; field_simp; linear_combination -hc
-  rw [e3, ← hcb] at hq
-  have hF : F (2 * u + 2) = 2 * ((2 * (2 * u + 2)).choose (2 * u + 2 + 1) : ℚ)
-      - ((2 * (2 * u + 2)).choose (2 * u + 2) : ℚ) - ((2 * (2 * u + 2)).choose (2 * u + 2 + 2) : ℚ) := by
-    rw [← fullQ]
-  rw [hF]
-  field_simp
-  field_simp at hq
-  linear_combination hq
-
-lemma a_even (u : ℕ) : (a (2 * u + 2) : ℚ) = F (2 * u + 3) / 2 := by
-  have h : 2 * a (2 * u + 2) = ∑ k ∈ range (2 * u + 3 + 1), Q (2 * u + 3) k := by
-    rw [← half_odd]; unfold a
-    rw [show (2 * u + 2 - 1) / 2 = u by omega, show 2 * u + 2 + 1 = 2 * u + 3 by ring]
-    rw [sum_congr rfl (fun k _ => TT (2 * u + 3) k)]
-  rw [full _ (by omega)] at h
-  have hq := congrArg (fun z : ℤ => (z : ℚ)) h
-  push_cast at hq
-  rw [← fullQ]
-  push_cast
-  linear_combination hq / 2
-
-end OMA.S_oeis_a027302
-
-namespace OMA.S_oeis_a027302
-open Finset
-
-theorem solution_main :
-    ∀ n : ℕ, 5 ≤ n →
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 1600000 in
+lemma rec_odd (n I : ℕ) (h : n = 2 * I + 5) :
       -((n : ℤ) + 2) * (13 * n - 2) * (3 + n) ^ 2 * a n
         + 10 * (8 * (n : ℤ) ^ 2 + 3 * n - 8) * (n + 2) ^ 2 * a (n - 1)
         + 8 * (12 * (n : ℤ) ^ 4 + 47 * n ^ 3 + 52 * n ^ 2 + 67 * n + 20) * a (n - 2)
         - 160 * (8 * (n : ℤ) ^ 2 + 3 * n - 8) * (n - 1) ^ 2 * a (n - 3)
         + 128 * (7 * (n : ℤ) + 4) * (2 * n - 5) * (-2 + n) ^ 2 * a (n - 4) = 0 := by
+  subst h
+  have t1 : 2 * I + 5 - 1 = 2 * I + 4 := by omega
+  have t2 : 2 * I + 5 - 2 = 2 * I + 3 := by omega
+  have t3 : 2 * I + 5 - 3 = 2 * I + 2 := by omega
+  have t4 : 2 * I + 5 - 4 = 2 * I + 1 := by omega
+  simp only [t1, t2, t3, t4]
+  have cf0 := CFe (2 * I + 5) (2 * I + 6) (I + 3) (by omega) (by omega) (by omega)
+  have cf1 := CFo (2 * I + 4) (2 * I + 5) (I + 2) (by omega) (by omega) (by omega)
+  have cf2 := CFe (2 * I + 3) (2 * I + 4) (I + 2) (by omega) (by omega) (by omega)
+  have cf3 := CFo (2 * I + 2) (2 * I + 3) (I + 1) (by omega) (by omega) (by omega)
+  have cf4 := CFe (2 * I + 1) (2 * I + 2) (I + 1) (by omega) (by omega) (by omega)
+  have rb0 := cb_ratio (2 * I + 5) (2 * I + 6) (by omega)
+  have rb1 := cb_ratio (2 * I + 4) (2 * I + 5) (by omega)
+  have rb2 := cb_ratio (2 * I + 3) (2 * I + 4) (by omega)
+  have rb3 := cb_ratio (2 * I + 2) (2 * I + 3) (by omega)
+  have ru0 := cb_ratio (I + 2) (I + 3) (by omega)
+  have ru1 := cb_ratio (I + 1) (I + 2) (by omega)
+  push_cast at *
+  have key : (2*((I : ℤ) + 2) ^ 3*((I : ℤ) + 3) ^ 3*((I : ℤ) + 4)*(2*(I : ℤ) + 5)) * ((-4*((I : ℤ) + 4) ^ 2*(2*(I : ℤ) + 7)*(26*(I : ℤ) + 63)) * a (2 * I + 5) + (10*(2*(I : ℤ) + 7) ^ 2*(32*(I : ℤ) ^ 2 + 166*(I : ℤ) + 207)) * a (2 * I + 4) + (16*(96*(I : ℤ) ^ 4 + 1148*(I : ℤ) ^ 3 + 5114*(I : ℤ) ^ 2 + 10112*(I : ℤ) + 7515)) * a (2 * I + 3) + (-640*((I : ℤ) + 2) ^ 2*(32*(I : ℤ) ^ 2 + 166*(I : ℤ) + 207)) * a (2 * I + 2) + (128*(2*(I : ℤ) + 3) ^ 2*(4*(I : ℤ) + 5)*(14*(I : ℤ) + 39)) * a (2 * I + 1)) = 0 := by
+    linear_combination (-2*((I : ℤ) + 2) ^ 3*((I : ℤ) + 3) ^ 3*(2*(I : ℤ) + 5)*(26*(I : ℤ) + 63)) * cf0 + (5*((I : ℤ) + 2) ^ 3*((I : ℤ) + 3) ^ 2*((I : ℤ) + 4)*(2*(I : ℤ) + 5)*(2*(I : ℤ) + 7)*(32*(I : ℤ) ^ 2 + 166*(I : ℤ) + 207)) * cf1 + (8*((I : ℤ) + 2) ^ 3*((I : ℤ) + 4)*(96*(I : ℤ) ^ 4 + 1148*(I : ℤ) ^ 3 + 5114*(I : ℤ) ^ 2 + 10112*(I : ℤ) + 7515)) * cf2 + (-320*((I : ℤ) + 2) ^ 4*((I : ℤ) + 3) ^ 3*((I : ℤ) + 4)*(32*(I : ℤ) ^ 2 + 166*(I : ℤ) + 207)) * cf3 + (64*((I : ℤ) + 3) ^ 3*((I : ℤ) + 4)*(2*(I : ℤ) + 3)*(2*(I : ℤ) + 5)*(4*(I : ℤ) + 5)*(14*(I : ℤ) + 39)) * cf4 + (-2*((I : ℤ) + 2) ^ 3*((I : ℤ) + 3) ^ 2*((I : ℤ) + 4) ^ 2*(2*(I : ℤ) + 5) ^ 2*(26*(I : ℤ) + 63)) * rb0 + (8*((I : ℤ) + 2) ^ 3*((I : ℤ) + 3) ^ 2*((I : ℤ) + 4)*(56*(I : ℤ) ^ 4 + 496*(I : ℤ) ^ 3 + 1490*(I : ℤ) ^ 2 + 1618*(I : ℤ) + 315)) * rb1 + (32*((I : ℤ) + 2) ^ 2*((I : ℤ) + 3) ^ 3*((I : ℤ) + 4)*(104*(I : ℤ) ^ 4 + 956*(I : ℤ) ^ 3 + 3156*(I : ℤ) ^ 2 + 4394*(I : ℤ) + 2115)) * rb2 + (-64*((I : ℤ) + 2) ^ 2*((I : ℤ) + 3) ^ 3*((I : ℤ) + 4)*(2*(I : ℤ) + 1)*(2*(I : ℤ) + 3)*(2*(I : ℤ) + 5)*(14*(I : ℤ) + 39)) * rb3 + (-4*((I : ℤ) + 2) ^ 3*((I : ℤ) + 3)*((I : ℤ) + 4)*(2*(I : ℤ) + 5)*(2*(I : ℤ) + 7)*(26*(I : ℤ) + 63)*(4*(I : ℤ)*cbz (I + 2) + (I : ℤ)*cbz (I + 3) + 10*cbz (I + 2) + 3*cbz (I + 3))) * ru0 + (-32*((I : ℤ) + 2)*((I : ℤ) + 3) ^ 3*((I : ℤ) + 4)*(2*(I : ℤ) + 5)*(4*(I : ℤ) + 5)*(14*(I : ℤ) + 39)*(4*(I : ℤ)*cbz (I + 1) + (I : ℤ)*cbz (I + 2) + 6*cbz (I + 1) + 2*cbz (I + 2))) * ru1
+  have g := (mul_eq_zero.mp key).resolve_left (by positivity)
+  linear_combination g
+
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 1600000 in
+lemma rec_even (n I : ℕ) (h : n = 2 * I + 6) :
+      -((n : ℤ) + 2) * (13 * n - 2) * (3 + n) ^ 2 * a n
+        + 10 * (8 * (n : ℤ) ^ 2 + 3 * n - 8) * (n + 2) ^ 2 * a (n - 1)
+        + 8 * (12 * (n : ℤ) ^ 4 + 47 * n ^ 3 + 52 * n ^ 2 + 67 * n + 20) * a (n - 2)
+        - 160 * (8 * (n : ℤ) ^ 2 + 3 * n - 8) * (n - 1) ^ 2 * a (n - 3)
+        + 128 * (7 * (n : ℤ) + 4) * (2 * n - 5) * (-2 + n) ^ 2 * a (n - 4) = 0 := by
+  subst h
+  have t1 : 2 * I + 6 - 1 = 2 * I + 5 := by omega
+  have t2 : 2 * I + 6 - 2 = 2 * I + 4 := by omega
+  have t3 : 2 * I + 6 - 3 = 2 * I + 3 := by omega
+  have t4 : 2 * I + 6 - 4 = 2 * I + 2 := by omega
+  simp only [t1, t2, t3, t4]
+  have cf0 := CFo (2 * I + 6) (2 * I + 7) (I + 3) (by omega) (by omega) (by omega)
+  have cf1 := CFe (2 * I + 5) (2 * I + 6) (I + 3) (by omega) (by omega) (by omega)
+  have cf2 := CFo (2 * I + 4) (2 * I + 5) (I + 2) (by omega) (by omega) (by omega)
+  have cf3 := CFe (2 * I + 3) (2 * I + 4) (I + 2) (by omega) (by omega) (by omega)
+  have cf4 := CFo (2 * I + 2) (2 * I + 3) (I + 1) (by omega) (by omega) (by omega)
+  have rb0 := cb_ratio (2 * I + 6) (2 * I + 7) (by omega)
+  have rb1 := cb_ratio (2 * I + 5) (2 * I + 6) (by omega)
+  have rb2 := cb_ratio (2 * I + 4) (2 * I + 5) (by omega)
+  have rb3 := cb_ratio (2 * I + 3) (2 * I + 4) (by omega)
+  have ru0 := cb_ratio (I + 2) (I + 3) (by omega)
+  push_cast at *
+  have key : (((I : ℤ) + 3) ^ 3*((I : ℤ) + 4)*(2*(I : ℤ) + 5)*(2*(I : ℤ) + 7)) * ((-4*((I : ℤ) + 4)*(2*(I : ℤ) + 9) ^ 2*(13*(I : ℤ) + 38)) * a (2 * I + 6) + (80*((I : ℤ) + 4) ^ 2*(16*(I : ℤ) ^ 2 + 99*(I : ℤ) + 149)) * a (2 * I + 5) + (16*(96*(I : ℤ) ^ 4 + 1340*(I : ℤ) ^ 3 + 6980*(I : ℤ) ^ 2 + 16135*(I : ℤ) + 13999)) * a (2 * I + 4) + (-320*(2*(I : ℤ) + 5) ^ 2*(16*(I : ℤ) ^ 2 + 99*(I : ℤ) + 149)) * a (2 * I + 3) + (1024*((I : ℤ) + 2) ^ 2*(4*(I : ℤ) + 7)*(7*(I : ℤ) + 23)) * a (2 * I + 2)) = 0 := by
+    linear_combination (-((I : ℤ) + 3) ^ 3*((I : ℤ) + 4)*(2*(I : ℤ) + 5)*(2*(I : ℤ) + 7)*(2*(I : ℤ) + 9)*(13*(I : ℤ) + 38)) * cf0 + (20*((I : ℤ) + 3) ^ 3*(2*(I : ℤ) + 5)*(16*(I : ℤ) ^ 2 + 99*(I : ℤ) + 149)) * cf1 + (4*((I : ℤ) + 3) ^ 2*((I : ℤ) + 4)*(2*(I : ℤ) + 5)*(96*(I : ℤ) ^ 4 + 1340*(I : ℤ) ^ 3 + 6980*(I : ℤ) ^ 2 + 16135*(I : ℤ) + 13999)) * cf2 + (-80*((I : ℤ) + 4)*(2*(I : ℤ) + 5) ^ 2*(2*(I : ℤ) + 7)*(16*(I : ℤ) ^ 2 + 99*(I : ℤ) + 149)) * cf3 + (256*((I : ℤ) + 2)*((I : ℤ) + 3) ^ 3*((I : ℤ) + 4)*(2*(I : ℤ) + 7)*(4*(I : ℤ) + 7)*(7*(I : ℤ) + 23)) * cf4 + (-4*((I : ℤ) + 3) ^ 4*((I : ℤ) + 4)*(2*(I : ℤ) + 5)*(2*(I : ℤ) + 9)*(13*(I : ℤ) + 38)) * rb0 + (8*((I : ℤ) + 3) ^ 2*((I : ℤ) + 4)*(2*(I : ℤ) + 5)*(28*(I : ℤ) ^ 4 + 304*(I : ℤ) ^ 3 + 1159*(I : ℤ) ^ 2 + 1754*(I : ℤ) + 781)) * rb1 + (16*((I : ℤ) + 3) ^ 2*((I : ℤ) + 4)*(2*(I : ℤ) + 7)*(104*(I : ℤ) ^ 4 + 1164*(I : ℤ) ^ 3 + 4746*(I : ℤ) ^ 2 + 8319*(I : ℤ) + 5227)) * rb2 + (-512*((I : ℤ) + 1)*((I : ℤ) + 2)*((I : ℤ) + 3) ^ 3*((I : ℤ) + 4)*(2*(I : ℤ) + 7)*(7*(I : ℤ) + 23)) * rb3 + (40*((I : ℤ) + 3)*((I : ℤ) + 4)*(2*(I : ℤ) + 5)*(2*(I : ℤ) + 7)*(16*(I : ℤ) ^ 2 + 99*(I : ℤ) + 149)*(4*(I : ℤ)*cbz (I + 2) + (I : ℤ)*cbz (I + 3) + 10*cbz (I + 2) + 3*cbz (I + 3))) * ru0
+  have g := (mul_eq_zero.mp key).resolve_left (by positivity)
+  linear_combination g
+
+end OMA.P
+
+theorem OMA.solution : type_of% @OMA.S_oeis_a027302.main := by
   intro n hn
-  rcases Nat.even_or_odd' n with ⟨s, hs | hs⟩
-  · obtain ⟨t, rfl⟩ : ∃ t, s = t + 3 := ⟨s - 3, by omega⟩
-    subst hs
-    rw [show 2 * (t + 3) - 1 = 2 * (t + 2) + 1 by omega, show 2 * (t + 3) - 2 = 2 * (t + 1) + 2 by omega,
-      show 2 * (t + 3) - 3 = 2 * (t + 1) + 1 by omega, show 2 * (t + 3) - 4 = 2 * t + 2 by omega]
-    rw [← Int.cast_inj (α := ℚ)]
-    push_cast
-    rw [show 2 * (t + 3) = 2 * (t + 2) + 2 by ring, a_even (t + 2), a_odd (t + 2), a_even (t + 1),
-      a_odd (t + 1), a_even t]
-    unfold F
-    push_cast
-    have h1 : cb (2 * (t + 1) + 2) = 2 * (2 * ((2 * t + 3 : ℕ) : ℚ) + 1) / (((2 * t + 3 : ℕ) : ℚ) + 1) * cb (2 * t + 3) := by
-      rw [show 2 * (t + 1) + 2 = (2 * t + 3) + 1 by ring]; exact cbS _
-    have h2 : cb (2 * (t + 1) + 3) = 2 * (2 * ((2 * (t + 1) + 2 : ℕ) : ℚ) + 1) / (((2 * (t + 1) + 2 : ℕ) : ℚ) + 1) * cb (2 * (t + 1) + 2) := by
-      rw [show 2 * (t + 1) + 3 = (2 * (t + 1) + 2) + 1 by ring]; exact cbS _
-    have h3 : cb (2 * (t + 2) + 2) = 2 * (2 * ((2 * (t + 1) + 3 : ℕ) : ℚ) + 1) / (((2 * (t + 1) + 3 : ℕ) : ℚ) + 1) * cb (2 * (t + 1) + 3) := by
-      rw [show 2 * (t + 2) + 2 = (2 * (t + 1) + 3) + 1 by ring]; exact cbS _
-    have h4 : cb (2 * (t + 2) + 3) = 2 * (2 * ((2 * (t + 2) + 2 : ℕ) : ℚ) + 1) / (((2 * (t + 2) + 2 : ℕ) : ℚ) + 1) * cb (2 * (t + 2) + 2) := by
-      rw [show 2 * (t + 2) + 3 = (2 * (t + 2) + 2) + 1 by ring]; exact cbS _
-    have h5 := cbS (t + 2)
-    rw [h4, h3, h2, h1, h5, show t + 1 + 1 = t + 2 by ring]
-    push_cast
-    field_simp
-    ring
-  · obtain ⟨t, rfl⟩ : ∃ t, s = t + 2 := ⟨s - 2, by omega⟩
-    subst hs
-    rw [show 2 * (t + 2) + 1 - 1 = 2 * (t + 1) + 2 by omega, show 2 * (t + 2) + 1 - 2 = 2 * (t + 1) + 1 by omega,
-      show 2 * (t + 2) + 1 - 3 = 2 * t + 2 by omega, show 2 * (t + 2) + 1 - 4 = 2 * t + 1 by omega]
-    rw [← Int.cast_inj (α := ℚ)]
-    push_cast
-    rw [a_odd (t + 2), a_even (t + 1), a_odd (t + 1), a_even t, a_odd t]
-    unfold F
-    push_cast
-    have h0 : cb (2 * t + 3) = 2 * (2 * ((2 * t + 2 : ℕ) : ℚ) + 1) / (((2 * t + 2 : ℕ) : ℚ) + 1) * cb (2 * t + 2) := by
-      rw [show 2 * t + 3 = (2 * t + 2) + 1 by ring]; exact cbS _
-    have h1 : cb (2 * (t + 1) + 2) = 2 * (2 * ((2 * t + 3 : ℕ) : ℚ) + 1) / (((2 * t + 3 : ℕ) : ℚ) + 1) * cb (2 * t + 3) := by
-      rw [show 2 * (t + 1) + 2 = (2 * t + 3) + 1 by ring]; exact cbS _
-    have h2 : cb (2 * (t + 1) + 3) = 2 * (2 * ((2 * (t + 1) + 2 : ℕ) : ℚ) + 1) / (((2 * (t + 1) + 2 : ℕ) : ℚ) + 1) * cb (2 * (t + 1) + 2) := by
-      rw [show 2 * (t + 1) + 3 = (2 * (t + 1) + 2) + 1 by ring]; exact cbS _
-    have h3 : cb (2 * (t + 2) + 2) = 2 * (2 * ((2 * (t + 1) + 3 : ℕ) : ℚ) + 1) / (((2 * (t + 1) + 3 : ℕ) : ℚ) + 1) * cb (2 * (t + 1) + 3) := by
-      rw [show 2 * (t + 2) + 2 = (2 * (t + 1) + 3) + 1 by ring]; exact cbS _
-    have h5 := cbS (t + 2)
-    have h6 := cbS (t + 1)
-    rw [h3, h2, h1, h0, h5, show t + 2 = t + 1 + 1 by ring, h6]
-    push_cast
-    field_simp
-    ring
-
-end OMA.S_oeis_a027302
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a027302.main := OMA.S_oeis_a027302.solution_main
+  rcases Nat.even_or_odd' n with ⟨i, h | h⟩
+  · exact OMA.P.rec_even n (i - 3) (by omega)
+  · exact OMA.P.rec_odd n (i - 2) (by omega)
